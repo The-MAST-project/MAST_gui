@@ -9,32 +9,16 @@
     <span class="text-muted small">Updated {{ updated_at }} (every 20 seconds)</span>
   </div>
 
-  <!-- Site-global and MAST safety status -->
+  <!-- Is it safe -->
   <div class="d-flex flex-column gap-2 mb-4" style="width: fit-content;">
-    {% if global_safety %}
-    <div class="alert mb-0 {% if global_safety.safe %}alert-success{% else %}alert-danger{% endif %}">
-      <i class="bi {% if global_safety.safe %}bi-shield-check{% else %}bi-shield-x{% endif %} me-2"></i>
-      <strong>Neot Smadar:</strong>
-      {% if global_safety.safe %}Safe{% else %}Not Safe{% endif %}
-      {% if global_safety.reasons %}
-      <ul class="mb-0 mt-1 ps-3 small">
-        {% for r in global_safety.reasons %}<li>{{ r }}</li>{% endfor %}
-      </ul>
-      {% endif %}
-    </div>
-    {% else %}
-    <div class="alert alert-secondary mb-0">
-      <i class="bi bi-shield me-2"></i><strong>Neot Smadar:</strong> unavailable
-    </div>
-    {% endif %}
-    {% if mast_safety %}
-    <div class="alert mb-0 {% if mast_safety.safe %}alert-success{% else %}alert-danger{% endif %}">
-      <i class="bi {% if mast_safety.safe %}bi-shield-check{% else %}bi-shield-x{% endif %} me-2"></i>
+    {% if safety %}
+    <div class="alert mb-0 {% if safety.is_safe %}alert-success{% else %}alert-danger{% endif %}">
+      <i class="bi {% if safety.is_safe %}bi-shield-check{% else %}bi-shield-x{% endif %} me-2"></i>
       <strong>MAST:</strong>
-      {% if mast_safety.safe %}Safe{% else %}Not Safe{% endif %}
-      {% if mast_safety.reasons %}
+      {% if safety.is_safe %}Safe{% else %}Not Safe{% endif %}
+      {% if safety.reasons %}
       <ul class="mb-0 mt-1 ps-3 small">
-        {% for r in mast_safety.reasons %}<li>{{ r }}</li>{% endfor %}
+        {% for r in safety.reasons %}<li>{{ r }}</li>{% endfor %}
       </ul>
       {% endif %}
     </div>
@@ -45,8 +29,8 @@
     {% endif %}
   </div>
 
-  <!-- MAST project sensors -->
-  <h5 class="mb-3">MAST Project — Sensors</h5>
+  <!-- Sensors -->
+  <h5 class="mb-3">Sensors</h5>
 
   {% if fetch_error %}
   <div class="alert alert-danger">
@@ -58,14 +42,19 @@
   {% else %}
   <div class="d-flex flex-column gap-3">
     {% for sensor in sensors %}
-    {% with safe=sensor.safe name=sensor.name settings=sensor.settings readings=sensor.readings reasons=sensor.reasons_for_not_safe %}
+    {% with state=sensor.state settings=sensor.settings latest=sensor.latest reasons=sensor.why_not_safe %}
     <div>
-      <div class="card {% if safe %}border-success{% else %}border-danger{% endif %}" style="width: fit-content; min-width: 280px;">
-        <div class="card-header d-flex align-items-center justify-content-between
-                    {% if safe %}bg-success bg-opacity-10{% else %}bg-danger bg-opacity-10{% endif %}">
-          <strong>{{ name|title }}</strong>
-          {% if safe %}
+      <div class="card {% if state == 'safe' %}border-success{% elif state == 'disabled' %}border-secondary{% elif state == 'initializing' or state == 'stabilizing' %}border-warning{% else %}border-danger{% endif %}"
+           style="width: fit-content; min-width: 280px;">
+        <div class="card-header d-flex align-items-center justify-content-between gap-3
+                    {% if state == 'safe' %}bg-success bg-opacity-10{% elif state == 'disabled' %}bg-secondary bg-opacity-10{% elif state == 'initializing' or state == 'stabilizing' %}bg-warning bg-opacity-10{% else %}bg-danger bg-opacity-10{% endif %}">
+          <strong>{{ sensor.name|title }}</strong>
+          {% if state == 'safe' %}
           <span class="badge bg-success">Safe</span>
+          {% elif state == 'disabled' %}
+          <span class="badge bg-secondary">Disabled</span>
+          {% elif state == 'initializing' or state == 'stabilizing' %}
+          <span class="badge bg-warning text-dark">{{ state|title }}{% if sensor.wait_s %} · {{ sensor.wait_s|floatformat:0 }} s{% endif %}</span>
           {% else %}
           <span class="badge bg-danger">Not Safe</span>
           {% endif %}
@@ -73,31 +62,32 @@
         <div class="card-body small">
 
           <!-- Source -->
+          {% if settings %}
           <div class="text-muted mb-2">
             <i class="bi bi-plug me-1"></i>{{ settings.source }}
           </div>
+          {% endif %}
 
-          <!-- Latest readings -->
-          {% if readings and "human-intervention" not in settings.source %}
+          <!-- Latest reading -->
+          {% if latest %}
           <div class="mb-2">
-            {% if "internal:" not in settings.source %}
-            <div class="fw-semibold mb-1">Readings</div>
-            {% endif %}
-            {% for r in readings %}
+            <div class="fw-semibold mb-1">Latest reading</div>
             <div class="d-flex align-items-baseline gap-3">
               <span class="font-monospace text-end" style="min-width: 4rem;">
-                <span>{{ r.value_int }}</span><span class="text-muted">{{ r.value_dec }}</span>
+                <span>{{ latest.value_int }}</span><span class="text-muted">{{ latest.value_dec }}</span>
               </span>
-              <span class="text-muted small">{{ r.time|slice:":19" }}</span>
+              <span class="text-muted small">{{ latest.time|slice:":19" }}</span>
             </div>
-            {% endfor %}
+            {% if sensor.window_s %}
+            <div class="text-muted">{{ sensor.reading_count }} reading{{ sensor.reading_count|pluralize }} in the {{ sensor.window_s|floatformat:0 }} s window</div>
+            {% endif %}
           </div>
-          {% if settings.min or settings.max %}
+          {% if settings.min is not None or settings.max is not None %}
           <div class="text-muted">
             Range:
-            {% if settings.min %}≥ {{ settings.min }}{% endif %}
-            {% if settings.min and settings.max %} — {% endif %}
-            {% if settings.max %}≤ {{ settings.max }}{% endif %}
+            {% if settings.min is not None %}≥ {{ settings.min }}{% endif %}
+            {% if settings.min is not None and settings.max is not None %} — {% endif %}
+            {% if settings.max is not None %}≤ {{ settings.max }}{% endif %}
           </div>
           {% endif %}
           {% endif %}
@@ -105,17 +95,10 @@
           <!-- Reasons not safe -->
           {% if reasons %}
           <div class="mt-2">
-            <div class="fw-semibold text-danger mb-1">Reasons</div>
+            <div class="fw-semibold {% if state == 'initializing' or state == 'stabilizing' %}text-warning{% else %}text-danger{% endif %} mb-1">Reasons</div>
             {% for r in reasons %}
-            <div class="text-danger">{{ r }}</div>
+            <div class="{% if state == 'initializing' or state == 'stabilizing' %}text-warning{% else %}text-danger{% endif %}">{{ r }}</div>
             {% endfor %}
-          </div>
-          {% endif %}
-
-          <!-- Settling -->
-          {% if sensor.started_settling %}
-          <div class="mt-2 text-warning">
-            <i class="bi bi-hourglass-split me-1"></i>Settling…
           </div>
           {% endif %}
 
