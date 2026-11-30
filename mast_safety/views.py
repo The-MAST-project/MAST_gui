@@ -65,8 +65,11 @@ def data(request):
                 for reading in s["readings"]:
                     v = reading.get("value")
                     if isinstance(v, float):
-                        reading["value_int"] = f"{int(v):>6}"
-                        reading["value_dec"] = f"{abs(v) % 1:.2f}"[1:]  # ".xx"
+                        # Round once, then split the text: int(v) lost the sign of -0.5 (-> "0"), and
+                        # taking the fraction separately showed 1.999 as "1" + ".00" instead of 2.00.
+                        whole, _, frac = f"{v:.2f}".partition(".")
+                        reading["value_int"] = f"{whole:>6}"
+                        reading["value_dec"] = f".{frac}" if frac else ""  # ".xx"; none for nan / inf
                     else:
                         reading["value_int"] = f"{v:>6}" if v is not None else ""
                         reading["value_dec"] = ""
