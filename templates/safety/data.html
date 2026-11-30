@@ -1,6 +1,26 @@
 {% extends 'base.html' %}
+{% load dynamic_urls %}
 
 {% block title %}Safety Data - MAST GUI{% endblock %}
+
+{% block extra_css %}
+<style>
+/* the JSON browser (renderJsonTree.js) */
+.json-toggle { cursor: pointer; user-select: none; color: #0d6efd; margin-right: 6px; }
+.json-key { color: #6f42c1; }
+.json-type { color: #6c757d; margin-left: 6px; font-size: 0.9em; }
+.json-value.string { color: #198754; }
+.json-value.number { color: #d63384; }
+.json-value.boolean { color: #fd7e14; }
+.json-node { margin-left: 14px; }
+.json-collapsed > .json-children { display: none; }
+</style>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% get_dynamic_static_url 'js/renderJsonTree.js' %}"></script>
+<script src="{% get_dynamic_static_url 'js/safety_config.js' %}"></script>
+{% endblock %}
 
 {% block content %}
 {% include 'safety/_data_content.html' %}

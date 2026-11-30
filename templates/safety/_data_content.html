@@ -109,4 +109,20 @@
     {% endfor %}
   </div>
   {% endif %}
+
+  <!-- Configuration: the `safety` document the controller holds, as a JSON browser (collapsed) -->
+  <h5 class="mt-4 mb-3">Configuration</h5>
+  {% if safety.config is not None %}
+  {{ safety.config|json_script:"safety-config-json" }}
+  <div class="card" style="width: fit-content; min-width: 280px;">
+    <div class="card-body small font-monospace" id="safety-config-tree"></div>
+  </div>
+  {% elif safety %}
+  <div class="alert alert-danger">
+    <i class="bi bi-exclamation-triangle me-2"></i>
+    Could not read the configuration: <code>{{ safety.config_error }}</code>
+  </div>
+  {% else %}
+  <p class="text-muted">Configuration unavailable.</p>
+  {% endif %}
 </div>

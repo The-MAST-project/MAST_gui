@@ -65,7 +65,11 @@ async def _fetch_safety() -> dict:
         if sensor["latest"]:
             sensor["latest"]["value_int"], sensor["latest"]["value_dec"] = _reading_parts(sensor["latest"]["value"])
         sensors.append(sensor)
-    return {"is_safe": is_safe, "reasons": reasons, "sensors": sensors}
+    # The configuration is shown beside the sensors but must not hide them: an invalid `safety` document is
+    # an answer with errors, and the page says so in the Configuration section.
+    config = await api.config()
+    config_error = None if config is not None else ("; ".join(api.errors) or "config: no answer")
+    return {"is_safe": is_safe, "reasons": reasons, "sensors": sensors, "config": config, "config_error": config_error}
 
 
 @login_required
