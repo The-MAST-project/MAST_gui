@@ -1,9 +1,14 @@
 {% extends 'base.html' %}
+{% load dynamic_urls %}
 
 {% block title %}Units - MAST GUI{% endblock %}
 
+{% block extra_css %}
+<link rel="stylesheet" href="{% get_dynamic_static_url 'css/enclosure.css' %}">
+{% endblock %}
+
 {% block content %}
-<div class="container-fluid">
+<div class="container-fluid" data-enclosure-state-url="{% url 'units:enclosure_states' %}{{ enclosure_query }}">
     <h2>Units - {{ site.location.name }}</h2>
     
     {% if error %}
@@ -33,11 +38,28 @@
         
         {# Buildings Section #}
         {% for building_name, building_data in buildings.items %}
+            {% with enclosure=building_data.enclosure %}
             <div class="card mb-4">
-                <div class="card-header bg-light">
+                <div class="card-header bg-light{% if enclosure %} d-flex align-items-center justify-content-between gap-2 flex-wrap{% endif %}">
                     <h4 class="mb-0">{{ building_data.name }}</h4>
+                    {% if enclosure %}
+                    {# The roof, in words: open or closed belong to the roof alone #}
+                    <div class="d-flex align-items-center gap-2 flex-wrap">
+                        <span class="enclosure-flags d-flex gap-2" data-shown="{{ enclosure.flags|join:'|' }}">{% for flag in enclosure.flags %}<span class="enclosure-flag{% if flag|slice:":9" == 'SIMULATED' %} enclosure-flag-sim{% endif %}">{{ flag }}</span>{% endfor %}</span>
+                        <span class="enclosure-roof-chip" data-state="{{ enclosure.roof.state }}">Roof: {{ enclosure.roof.label }}</span>
+                        {# Only a picture of the roof opening or closing, over 15 seconds: nothing is sent to the enclosure #}
+                        <button type="button" class="btn btn-sm btn-outline-secondary enclosure-sim-btn" data-sim-toggle title="Show the roof opening or closing on this page. Nothing is sent to the enclosure.">Simulate open/close</button>
+                        <button type="button" class="btn btn-sm btn-link enclosure-sim-btn" data-sim-end hidden title="Back to the real state of the enclosure.">End simulation</button>
+                    </div>
+                    {% endif %}
                 </div>
-                <div class="card-body">
+                <div class="card-body{% if enclosure %} enclosure-body{% endif %}"{% if enclosure %} data-enclosure="{{ building_name }}" data-roof="{{ enclosure.roof.state }}"{% if enclosure.sequence %} data-sequence="{{ enclosure.sequence.kind }}" data-sequence-duration="{{ enclosure.sequence.duration_s }}"{% endif %}{% if enclosure.error %} title="{{ enclosure.error }}"{% endif %}{% endif %}>
+                    {% if enclosure %}
+                    {# The enclosure from above, north up and east to the right. One grid: the north wall as wide as the rows of units, the east wall as tall as they are #}
+                    <div class="enclosure-plan">
+                    <div class="enclosure-wall enclosure-wall-north" data-wall="north" data-state="{{ enclosure.walls.north.state }}">north wall &middot; {{ enclosure.walls.north.label }}</div>
+                    <div class="enclosure-units">
+                    {% endif %}
                     {% if building_data.units|length <= 1 %}
                         {# Single unit (Clamshell) - centered #}
                         <div class="row justify-content-center">
@@ -70,8 +92,14 @@
                             {% endfor %}
                         </div>
                     {% endif %}
+                    {% if enclosure %}
+                    </div>
+                    <div class="enclosure-wall enclosure-wall-east" data-wall="east" data-state="{{ enclosure.walls.east.state }}">east wall &middot; {{ enclosure.walls.east.label }}</div>
+                    </div>
+                    {% endif %}
                 </div>
             </div>
+            {% endwith %}
         {% endfor %}
         </div>
     {% endif %}
@@ -128,6 +156,7 @@
 
 {% block extra_js %}
 
+<script src="{% get_dynamic_static_url 'js/enclosure_card.js' %}"></script>
 <script>
     function showUnitStatusModal(unitName, status) {
         console.log('showUnitStatusModal called:', unitName, status);
@@ -241,7 +270,7 @@
 
     // Periodically refresh the units status section every 30 seconds
     function refreshUnits() {
-        fetch(window.location.pathname, { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+        fetch(window.location.pathname + window.location.search, { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
             .then(resp => resp.text())
             .then(html => {
                 const parser = new DOMParser();
