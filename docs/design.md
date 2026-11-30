@@ -88,7 +88,7 @@ ControlApi (FastAPI on mast-*-control)
 ├─→ UnitApi (units via network)
 ├─→ SpecApi (spec via network)
 ├─→ PowerApi (power supplies via network)
-└─→ SafetyApi (safety service)
+└─→ SafetyApi (control's /safety endpoints)
 ```
 
 **Benefits:**

@@ -8,7 +8,7 @@ from datetime import UTC
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import render
 
-from common.api import ControllerApi
+from common.api import SafetyApi
 from common.mast_logging import get_logger
 from mast_utils.permissions import capability_required
 
@@ -43,23 +43,22 @@ def _reading_parts(value) -> tuple[str, str]:
 async def _fetch_safety() -> dict:
     """What the page shows, from control's `/safety` endpoints: the verdict, and each sensor's state.
 
-    Sequential, and it stops at the first answer that is not usable: `ControllerApi` is one shared object
-    whose error list concurrent calls would overwrite, and a control that is down should cost one timeout.
+    Sequential, and it stops at the first answer that is not usable: `SafetyApi` is one shared object whose
+    error list concurrent calls would overwrite, and a control that is down should cost one timeout.
     Raises `RuntimeError` with the reason.
     """
-    controller = ControllerApi()
+    api = SafetyApi()
 
-    async def value_of(method: str):
-        response = await controller.get(method)
-        if response.failed or response.value is None:
-            raise RuntimeError("; ".join(response.errors or []) or f"{method}: no value")
-        return response.value
+    def usable(value, what: str):
+        if value is None:
+            raise RuntimeError("; ".join(api.errors) or f"{what}: no answer")
+        return value
 
-    is_safe = await value_of("safety/is_safe")
-    reasons = await value_of("safety/why_not_safe")
+    is_safe = usable(await api.is_safe(), "is_safe")
+    reasons = usable(await api.why_not_safe(), "why_not_safe")
     sensors = []
-    for name in await value_of("safety/all_sensors"):
-        sensor = await value_of(f"safety/sensor/{name}")
+    for name in usable(await api.all_sensors(), "all_sensors"):
+        sensor = usable(await api.sensor(name), f"sensor/{name}")
         readings = sensor.get("readings") or []
         sensor["latest"] = readings[-1] if readings else None
         sensor["reading_count"] = len(readings)
