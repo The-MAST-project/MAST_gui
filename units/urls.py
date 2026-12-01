@@ -8,6 +8,7 @@ app_name = "units"
 
 urlpatterns = [
     path("", views.units_list, name="site_dashboard"),
+    path("enclosures/state/", views.enclosure_states, name="enclosure_states"),  # before <unit_name>
     path("<str:unit_name>/", views.unit_detail, name="detail"),
     path("<str:unit_name>/startup/", views.startup_unit, name="startup"),
     path("<str:unit_name>/shutdown/", views.shutdown_unit, name="shutdown"),

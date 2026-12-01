@@ -20,10 +20,14 @@ from common.models.statuses import BasicUnitStatus, FullUnitStatus, SitesStatus,
 from common.opmode import OpMode, OpState
 
 from .config_utils import extract_field_metadata
+from .enclosures import fetch_enclosure_views, simulate, simulation_from, simulation_query
 
 # Set default log level to DEBUG for this module
 logging.basicConfig(level=logging.DEBUG)
 logger = get_logger(__name__)
+
+#: The buildings that are enclosures, as the site config names them, and as MAST_control names its enclosures.
+ENCLOSURE_BUILDINGS = ("north", "south")
 
 
 def _lifecycle_buttons(unit_status: FullUnitStatus) -> dict:
@@ -50,6 +54,27 @@ def _lifecycle_buttons(unit_status: FullUnitStatus) -> dict:
         "can_stop": opstate == OpState.STARTED_UP and not in_transition,
         "stop_disabled_reason": stop_disabled_reason,
     }
+
+
+def _simulation(request):
+    """The enclosure simulation this request asks for (`?fake_roof=open`, see `units.enclosures`), or None.
+
+    Anyone who can see the page may ask: it changes only what that request is shown, and the card says
+    SIMULATED in red whenever it does.
+    """
+    return simulation_from(request.GET)
+
+
+@login_required
+def enclosure_states(request):
+    """Every enclosure's roof and walls, as JSON, for the units page to refresh its enclosure frames with.
+
+    Light and quick, so the page can ask every few seconds: a roof moves in about fifteen, and the page's own
+    refresh, which rebuilds every unit card, comes only every thirty.
+    """
+    views = fetch_enclosure_views(ENCLOSURE_BUILDINGS)
+    simulation = _simulation(request)
+    return JsonResponse(simulate(views, simulation) if simulation else views)
 
 
 @login_required
@@ -184,6 +209,18 @@ def units_list(request):
             buildings_data[building_name]["row2"] = even_units
             buildings_data[building_name]["units"] = odd_units + even_units
 
+    simulation = _simulation(request)
+
+    # The north and south buildings are enclosures: show their roof and walls. Only asked of control when the
+    # site has one, and never guessed: what cannot be read is drawn as unknown.
+    if any(name in ENCLOSURE_BUILDINGS for name in buildings_data):
+        enclosure_views = fetch_enclosure_views()
+        if simulation:
+            enclosure_views = simulate(enclosure_views, simulation)
+        for name, data in buildings_data.items():
+            if name in ENCLOSURE_BUILDINGS:
+                data["enclosure"] = enclosure_views[name]
+
     # Sort buildings: clamshell first, then others
     buildings_sorted = dict(sorted(buildings_data.items(), key=lambda x: x[1]["sort_order"]))
 
@@ -258,6 +295,7 @@ def units_list(request):
             "buildings": buildings_sorted,
             "site": site_config,
             "instrument_room": instrument_room,
+            "enclosure_query": simulation_query(simulation),  # keeps a simulation going across refreshes
         },
     )
 
