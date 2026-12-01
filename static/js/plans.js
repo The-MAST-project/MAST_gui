@@ -246,7 +246,7 @@
                 const errors = [];
                 for (const card of cards) {
                     for (const field of card.fields) {
-                        if (field._isSectionHeader || !field.required) continue;
+                        if (!ctx.isFieldRequired.call(ctx, card.key, field)) continue;
                         const v = ctx.getFieldValue.call(ctx, card.key, field.name, field._groupKey);
                         if (v === null || v === undefined || v === '')
                             errors.push(`<span style="font-weight:700;font-style:italic">${field.label}</span> is required`);
@@ -256,6 +256,46 @@
             },
 
             planValid(p) { return this.planErrors(p).length === 0; },
+
+            /**
+             * The Instrument column of the plans list: what the spectrograph does for the plan.
+             *   no instrument       Acquisition (with guiding) only, or Acquisition only when target.with_guiding is false
+             *   highspec            highspec: disperser <name|unknown>, <n> exposures of <duration> seconds
+             *   deepspec            deepspec: <n> exposures of <duration> seconds
+             * and ", ThAr" after either when the calibration lamp is on. A highspec plan that names no
+             * disperser (the grating: `spec.settings.disperser`) says "disperser unknown".
+             */
+            instrumentSummary(p, markup = false) {
+                // `markup`: the values in <b>, HTML-escaped, for x-html; otherwise plain text (a tooltip)
+                const esc = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+                const b = v => markup ? '<b>' + esc(v) + '</b>' : String(v);
+                const spec = (p && p.spec) || {};
+                if (!spec.instrument) {
+                    // with_guiding defaults to true, like the acquisition's handover to the guider
+                    const withGuiding = !((p && p.target) && p.target.with_guiding === false);
+                    return withGuiding ? 'Acquisition (with guiding) only' : 'Acquisition only';
+                }
+
+                const name = b(String(spec.instrument).toLowerCase());
+                const parts = [];
+                if (spec.instrument === 'highspec') {
+                    const grating = spec.settings && spec.settings.disperser;  // Ca, Mg, Halpha or Empty
+                    parts.push('disperser ' + b(grating || 'unknown'));
+                }
+
+                const n = spec.requested_number_of_exposures;
+                const duration = spec.requested_exposure_duration;
+                if (n != null && duration != null) {
+                    parts.push(b(n) + (n === 1 ? ' exposure' : ' exposures') + ' of ' + b(duration) + ' seconds');
+                } else if (n != null) {
+                    parts.push(b(n) + (n === 1 ? ' exposure' : ' exposures'));
+                } else if (duration != null) {
+                    parts.push(b(duration) + ' seconds');
+                }
+
+                if (spec.calibration && spec.calibration.lamp_on) parts.push('ThAr');
+                return name + (parts.length ? ': ' + parts.join(', ') : '');
+            },
 
             planValidTooltip(p) {
                 const errs = this.planErrors(p);

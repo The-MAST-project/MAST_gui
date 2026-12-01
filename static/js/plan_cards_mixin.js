@@ -123,6 +123,22 @@ function planCardsMixin() {
             return owners[uid] || null;
         },
         isEditable(field)               { return true; },
+
+        /**
+         * Whether a field must have a value now. `required` is always; `required_with` (a `ui` hint in the
+         * model) names a sibling field in the same card that makes it required once it has a value -- the
+         * spectrograph's exposure series is required once there is an instrument, and an instrument is not
+         * required, since a plan may be an acquisition only.
+         */
+        isFieldRequired(cardKey, field) {
+            if (!field || field._isSectionHeader) return false;
+            if (field.required) return true;
+            if (field.required_with) {
+                const v = this.getFieldValue(cardKey, field.required_with, field._groupKey);
+                return v !== null && v !== undefined && v !== '';
+            }
+            return false;
+        },
         cardBorderClass(key)            { return ''; },
         fieldBorderClass(cardKey, field){ return ''; },
         fieldError(cardKey, field)      { return null; },

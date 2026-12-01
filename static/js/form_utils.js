@@ -40,7 +40,7 @@ function formValidationMixin() {
                 (typeof value === 'number' && isNaN(value));
 
             if (isEmpty) {
-                this.fieldErrors[key] = field.required
+                this.fieldErrors[key] = this.isFieldRequired(cardKey, field)
                     ? (field.error_message || `${field.label} is required`)
                     : null;
                 return;
@@ -101,7 +101,7 @@ function formValidationMixin() {
                 return this.fieldErrors[key] ? 'border-danger' : 'border-success';
             }
             // Required fields that are still empty glow red immediately on load
-            if (field.required) {
+            if (this.isFieldRequired(cardKey, field)) {
                 const v = this.getFieldValue(cardKey, field.name, field._groupKey);
                 if (v === null || v === undefined || v === '') return 'border-danger';
             }
@@ -121,7 +121,7 @@ function formValidationMixin() {
                     const key = this._fieldKey(card.key, field);
                     if (this.fieldErrors[key]) {
                         reasons.push(`${field.label}: ${this.fieldErrors[key]}`);
-                    } else if (field.required) {
+                    } else if (this.isFieldRequired(card.key, field)) {
                         const v = this.getFieldValue(card.key, field.name, field._groupKey);
                         if (v === null || v === undefined || v === '')
                             reasons.push(`<span style="font-weight:700;font-style:italic">${field.label}</span> is required`);
@@ -143,7 +143,7 @@ function formValidationMixin() {
             if (!this.plan) return false;
             if (Object.values(this.fieldErrors).some(e => e)) return false;
             for (const card of (this.cards || [])) {
-                for (const field of card.fields.filter(f => !f._isSectionHeader && f.required)) {
+                for (const field of card.fields.filter(f => this.isFieldRequired(card.key, f))) {
                     const v = this.getFieldValue(card.key, field.name, field._groupKey);
                     if (v === null || v === undefined || v === '') return false;
                 }
