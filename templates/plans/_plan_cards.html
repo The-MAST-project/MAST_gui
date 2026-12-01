@@ -115,7 +115,7 @@
                                 <div class="form-check mb-0">
                                     <input type="checkbox" class="form-check-input"
                                            :disabled="!isEditable(field)"
-                                           :checked="!!getFieldValue(card.key, field.name, field._groupKey)"
+                                           :checked="!!(getFieldValue(card.key, field.name, field._groupKey) ?? field.default)"
                                            @change="setFieldValue(card.key, field.name, $event.target.checked, field._groupKey)">
                                 </div>
                             </template>

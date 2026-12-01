@@ -267,7 +267,11 @@
              */
             instrumentSummary(p) {
                 const spec = (p && p.spec) || {};
-                if (!spec.instrument) return 'Acquisition only';
+                if (!spec.instrument) {
+                    // with_guiding defaults to true, like the acquisition's handover to the guider
+                    const withGuiding = !((p && p.target) && p.target.with_guiding === false);
+                    return withGuiding ? 'Acquisition and guiding only' : 'Acquisition only';
+                }
 
                 const name = spec.instrument.charAt(0).toUpperCase() + spec.instrument.slice(1);
                 const parts = [];
