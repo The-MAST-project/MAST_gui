@@ -67,6 +67,8 @@
                 if (!this.plan) return;
                 // Coerce string values to number when field options are numeric
                 const fieldMeta = this._findFieldMeta(cardKey, fieldName, groupKey);
+                // "— choose —" is no value: null, not "" (which the server would refuse as an instrument)
+                if (value === '' && fieldMeta && fieldMeta.widget === 'select') value = null;
                 if (fieldMeta && fieldMeta.options && fieldMeta.options.length && typeof fieldMeta.options[0] === 'number' && value !== '' && value !== null) {
                     value = Number(value);
                 }

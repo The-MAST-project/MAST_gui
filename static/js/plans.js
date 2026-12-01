@@ -246,7 +246,7 @@
                 const errors = [];
                 for (const card of cards) {
                     for (const field of card.fields) {
-                        if (field._isSectionHeader || !field.required) continue;
+                        if (!ctx.isFieldRequired.call(ctx, card.key, field)) continue;
                         const v = ctx.getFieldValue.call(ctx, card.key, field.name, field._groupKey);
                         if (v === null || v === undefined || v === '')
                             errors.push(`<span style="font-weight:700;font-style:italic">${field.label}</span> is required`);
@@ -256,6 +256,39 @@
             },
 
             planValid(p) { return this.planErrors(p).length === 0; },
+
+            /**
+             * The Instrument column of the plans list: what the spectrograph does for the plan.
+             *   no instrument       Acquisition only
+             *   highspec            Highspec: disperser <name|unknown>, <n> exposures of <duration> seconds
+             *   deepspec            Deepspec: <n> exposures of <duration> seconds
+             * and ", ThAr" after either when the calibration lamp is on. A highspec plan that names no
+             * disperser (the grating: `spec.settings.disperser`) says "disperser unknown".
+             */
+            instrumentSummary(p) {
+                const spec = (p && p.spec) || {};
+                if (!spec.instrument) return 'Acquisition only';
+
+                const name = spec.instrument.charAt(0).toUpperCase() + spec.instrument.slice(1);
+                const parts = [];
+                if (spec.instrument === 'highspec') {
+                    const grating = spec.settings && spec.settings.disperser;  // Ca, Mg, Halpha or Empty
+                    parts.push('disperser ' + (grating || 'unknown'));
+                }
+
+                const n = spec.requested_number_of_exposures;
+                const duration = spec.requested_exposure_duration;
+                if (n != null && duration != null) {
+                    parts.push(n + (n === 1 ? ' exposure' : ' exposures') + ' of ' + duration + ' seconds');
+                } else if (n != null) {
+                    parts.push(n + (n === 1 ? ' exposure' : ' exposures'));
+                } else if (duration != null) {
+                    parts.push(duration + ' seconds');
+                }
+
+                if (spec.calibration && spec.calibration.lamp_on) parts.push('ThAr');
+                return name + (parts.length ? ': ' + parts.join(', ') : '');
+            },
 
             planValidTooltip(p) {
                 const errs = this.planErrors(p);

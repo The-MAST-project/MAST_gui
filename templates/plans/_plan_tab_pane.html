@@ -232,7 +232,8 @@
     </span>
     <span style="margin-right: 0.5rem; min-width: 1em;">Id</span>
     <span style="min-width: 10rem; margin-right: 1rem;">Owner</span>
-    <span style="flex-grow: 1;">Target</span>
+    <span style="flex: 0 0 16rem; margin-right: 1rem;">Target</span>
+    <span style="flex-grow: 1;">Instrument</span>
     <!-- Bulk Actions dropdown -->
     <div class="ms-2" @click.stop>
       <div class="dropdown">
@@ -293,10 +294,14 @@
             </span>
             <i class="bi bi-person-badge me-2" x-tooltip="p.ulid"></i>
             <strong style="min-width: 10rem; margin-right: 1rem;" x-text="ownerName(p.owner)"></strong>
-            <span style="flex-grow: 1; text-align: left;"
+            <span style="flex: 0 0 16rem; margin-right: 1rem; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;"
                   x-html="p.target && p.target.name
                     ? p.target.name
                     : '<b>RA:</b> ' + (p.target ? Number(p.target.ra_hours).toFixed(4) : '?') + ', <b>Dec:</b> ' + (p.target ? Number(p.target.dec_degrees).toFixed(4) : '?')"></span>
+            <span style="flex-grow: 1; min-width: 0; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;"
+                  :class="p.spec && p.spec.instrument ? '' : 'text-muted'"
+                  :title="instrumentSummary(p)"
+                  x-text="instrumentSummary(p)"></span>
           </button>
           <div class="dropdown me-2" @click.stop>
             <button class="btn btn-sm btn-secondary dropdown-toggle" type="button"

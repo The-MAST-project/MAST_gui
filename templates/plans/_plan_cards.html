@@ -85,7 +85,7 @@
                             <label class="form-label mb-0 text-nowrap">
                                 <span x-text="field.label"></span>
                                 <span x-show="field.unit" class="text-muted ms-1 small" x-text="'(' + field.unit + ')' "></span>
-                                <span x-show="field.required" class="text-danger ms-1">*</span>
+                                <span x-show="isFieldRequired(card.key, field)" class="text-danger ms-1">*</span>
                                 <span x-show="field.tooltip" class="text-muted ms-1 small"
                                       x-tooltip="field.tooltip">ⓘ</span>
                             </label>
