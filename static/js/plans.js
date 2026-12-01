@@ -259,35 +259,38 @@
 
             /**
              * The Instrument column of the plans list: what the spectrograph does for the plan.
-             *   no instrument       Acquisition only
-             *   highspec            Highspec: disperser <name|unknown>, <n> exposures of <duration> seconds
-             *   deepspec            Deepspec: <n> exposures of <duration> seconds
+             *   no instrument       Acquisition (with guiding) only, or Acquisition only when target.with_guiding is false
+             *   highspec            highspec: disperser <name|unknown>, <n> exposures of <duration> seconds
+             *   deepspec            deepspec: <n> exposures of <duration> seconds
              * and ", ThAr" after either when the calibration lamp is on. A highspec plan that names no
              * disperser (the grating: `spec.settings.disperser`) says "disperser unknown".
              */
-            instrumentSummary(p) {
+            instrumentSummary(p, markup = false) {
+                // `markup`: the values in <b>, HTML-escaped, for x-html; otherwise plain text (a tooltip)
+                const esc = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+                const b = v => markup ? '<b>' + esc(v) + '</b>' : String(v);
                 const spec = (p && p.spec) || {};
                 if (!spec.instrument) {
                     // with_guiding defaults to true, like the acquisition's handover to the guider
                     const withGuiding = !((p && p.target) && p.target.with_guiding === false);
-                    return withGuiding ? 'Acquisition and guiding only' : 'Acquisition only';
+                    return withGuiding ? 'Acquisition (with guiding) only' : 'Acquisition only';
                 }
 
-                const name = spec.instrument.charAt(0).toUpperCase() + spec.instrument.slice(1);
+                const name = b(String(spec.instrument).toLowerCase());
                 const parts = [];
                 if (spec.instrument === 'highspec') {
                     const grating = spec.settings && spec.settings.disperser;  // Ca, Mg, Halpha or Empty
-                    parts.push('disperser ' + (grating || 'unknown'));
+                    parts.push('disperser ' + b(grating || 'unknown'));
                 }
 
                 const n = spec.requested_number_of_exposures;
                 const duration = spec.requested_exposure_duration;
                 if (n != null && duration != null) {
-                    parts.push(n + (n === 1 ? ' exposure' : ' exposures') + ' of ' + duration + ' seconds');
+                    parts.push(b(n) + (n === 1 ? ' exposure' : ' exposures') + ' of ' + b(duration) + ' seconds');
                 } else if (n != null) {
-                    parts.push(n + (n === 1 ? ' exposure' : ' exposures'));
+                    parts.push(b(n) + (n === 1 ? ' exposure' : ' exposures'));
                 } else if (duration != null) {
-                    parts.push(duration + ' seconds');
+                    parts.push(b(duration) + ' seconds');
                 }
 
                 if (spec.calibration && spec.calibration.lamp_on) parts.push('ThAr');

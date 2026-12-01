@@ -301,7 +301,7 @@
             <span style="flex-grow: 1; min-width: 0; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;"
                   :class="p.spec && p.spec.instrument ? '' : 'text-muted'"
                   :title="instrumentSummary(p)"
-                  x-text="instrumentSummary(p)"></span>
+                  x-html="instrumentSummary(p, true)"></span>
           </button>
           <div class="dropdown me-2" @click.stop>
             <button class="btn btn-sm btn-secondary dropdown-toggle" type="button"
