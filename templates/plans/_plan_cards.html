@@ -23,7 +23,7 @@
                                 </template>
                                 <template x-if="!item.message">
                                     <span>
-                                        <span class="text-secondary" x-text="item.label + ': '"></span>
+                                        <strong x-text="item.label + ': '"></strong>
                                         <span x-text="item.value ?? '—'"></span>
                                         <span x-show="item.unit" x-text="' ' + item.unit" class="text-muted"></span>
                                         <span class="me-2"></span>
@@ -218,11 +218,25 @@
 
                             <!-- text (default) -->
                             <template x-if="!field.widget || field.widget === 'text'">
-                                <input type="text" class="form-control form-control-sm"
-                                       :disabled="!isEditable(field)"
-                                       :class="fieldBorderClass(card.key, field)"
-                                       :value="getFieldValue(card.key, field.name, field._groupKey)"
-                                       @input="setFieldValue(card.key, field.name, $event.target.value, field._groupKey)">
+                                <div class="d-flex gap-1">
+                                    <input type="text" class="form-control form-control-sm"
+                                           :disabled="!isEditable(field)"
+                                           :class="fieldBorderClass(card.key, field)"
+                                           :value="getFieldValue(card.key, field.name, field._groupKey)"
+                                           @input="setFieldValue(card.key, field.name, $event.target.value, field._groupKey)">
+                                    <template x-if="canResolve(card.key, field)">
+                                        <button type="button" class="btn btn-sm btn-outline-secondary text-nowrap"
+                                                :disabled="resolving || !getFieldValue(card.key, field.name)"
+                                                @click="resolveTargetName()"
+                                                x-tooltip="'Look the name up: fills RA, Dec and magnitude'">
+                                            <span x-text="resolving ? 'Resolving…' : 'Resolve'"></span>
+                                        </button>
+                                    </template>
+                                </div>
+                            </template>
+
+                            <template x-if="canResolve(card.key, field) && resolvedHint">
+                                <div class="form-text mt-0" x-text="resolvedHint"></div>
                             </template>
 
                             <!-- validation error (reserved space) -->

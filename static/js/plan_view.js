@@ -107,17 +107,20 @@
                     if (ownerName) items.push({ message: ownerName, bold: true });
 
                     const merit = this.getFieldValue('_details', 'merit');
-                    if (merit != null) items.push({ message: `Merit: ${merit}`, plain: true });
+                    if (merit != null) items.push({ label: 'Merit', value: merit });
 
                     const autofocus = this.getFieldValue('_details', 'autofocus');
                     if (autofocus) items.push({ message: 'Autofocus', plain: true });
 
                     const units = this.getFieldValue('_details', 'requested_units');
                     const unitsList = Array.isArray(units) ? units.join(', ') : units;
-                    if (unitsList) items.push({ message: unitsList, plain: true });
+                    if (unitsList) items.push({ label: 'Units', value: unitsList });
 
                     return items.length
-                        ? items.map((item, i) => i < items.length - 1 && item.message ? { ...item, message: item.message + ',' } : item)
+                        ? items.map((item, i) => {
+                            if (i === items.length - 1) return item;
+                            return item.message ? { ...item, message: item.message + ',' } : { ...item, value: item.value + ',' };
+                        })
                         : [{ message: '—' }];
                 }
 

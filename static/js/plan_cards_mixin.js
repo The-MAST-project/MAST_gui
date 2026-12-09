@@ -143,6 +143,7 @@ function planCardsMixin() {
         fieldBorderClass(cardKey, field){ return ''; },
         fieldError(cardKey, field)      { return null; },
         setFieldValue()                 {},
+        canResolve()                    { return false; },
         openDatePicker()                {},
         setModeValue()                  {},
 
