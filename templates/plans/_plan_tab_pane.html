@@ -294,6 +294,7 @@
             </span>
             <i class="bi bi-person-badge me-2" x-tooltip="p.ulid"></i>
             <strong style="min-width: 10rem; margin-right: 1rem;" x-text="ownerName(p.owner)"></strong>
+            <span class="text-muted me-2 small" x-show="unitsLine(p)" x-tooltip="unitsLine(p)">ⓘ</span>
             <span style="flex: 0 0 16rem; margin-right: 1rem; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;"
                   x-html="p.target && p.target.name
                     ? p.target.name
@@ -345,6 +346,9 @@
           <template x-if="expanded[p.ulid]">
             <div class="accordion-body" style="padding: 0.75cm; padding-left: calc(2rem + 28px);padding-right: calc(3.5rem + 28px);"
                  x-data="planViewCards(p, (window.__PLANS_INIT || {}).fieldMeta || {})">
+              <template x-if="unitsLine(p)">
+                <div class="mb-3"><strong>Requested units:</strong> <span x-text="unitsList(p)"></span></div>
+              </template>
               {% include "plans/_plan_cards.html" %}
             </div>
           </template>

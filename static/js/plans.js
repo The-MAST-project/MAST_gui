@@ -297,6 +297,17 @@
                 return name + (parts.length ? ': ' + parts.join(', ') : '');
             },
 
+            // "Requested units: mast01, ns:3,5", or '' when the plan has none
+            unitsLine(p) {
+                const list = this.unitsList(p);
+                return list ? 'Requested units: ' + list : '';
+            },
+
+            unitsList(p) {
+                const u = p && p.requested_units;
+                return (Array.isArray(u) ? u : (u ? [u] : [])).join(', ');
+            },
+
             planValidTooltip(p) {
                 const errs = this.planErrors(p);
                 return errs.length

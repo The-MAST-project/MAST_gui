@@ -1,8 +1,37 @@
 (function () {
     window.planNewPage = function () {
+        const validation = formValidationMixin();
         return {
             ...planCardsMixin(),
-            ...formValidationMixin(),
+            ...validation,
+
+            // requested_units lives above the cards, not in Details: pulled out of the card by init()
+            unitsField: null,
+
+            unitsText() {
+                const v = this.plan ? this.plan.requested_units : null;
+                return Array.isArray(v) ? v.join(' ') : (v || '');
+            },
+
+            // Specifiers are separated by whitespace ("mast01 ns:3,5"); a comma belongs to one specifier
+            setUnits(text) {
+                this.plan.requested_units = String(text || '').split(/\s+/).filter(Boolean);
+            },
+
+            hasUnits() {
+                return !!this.plan && Array.isArray(this.plan.requested_units) && this.plan.requested_units.length > 0;
+            },
+
+            isFormValid() {
+                return this.hasUnits() && validation.isFormValid.call(this);
+            },
+
+            submitBlockers() {
+                const reasons = validation.submitBlockers.call(this);
+                if (!this.hasUnits())
+                    reasons.unshift('<span style="font-weight:700;font-style:italic">Requested units</span> is required');
+                return reasons;
+            },
 
             loading: true,
             error: null,
@@ -43,6 +72,10 @@
                     this.plan = data;
                     this.initialPlan = JSON.parse(JSON.stringify(data));
                     this.cards = this._buildCards(meta);
+                    for (const card of this.cards) {
+                        const i = card.fields.findIndex(f => f.name === 'requested_units');
+                        if (i >= 0) this.unitsField = card.fields.splice(i, 1)[0];
+                    }
                     this.cards.forEach(c => this.openCards[c.key] = false);
                 } catch (e) {
                     this.error = 'Failed to load plan: ' + e;
@@ -61,6 +94,39 @@
             cardBorderClass(key) {
                 if (this.cardErrors[key]) return 'border-danger';
                 return '';
+            },
+
+            // Target name -> RA, Dec, magnitude, via control's /plans/resolve
+            resolving: false,
+            resolvedHint: '',
+
+            canResolve(cardKey, field) {
+                return cardKey === 'target' && field.name === 'name';
+            },
+
+            async resolveTargetName() {
+                const name = (this.getFieldValue('target', 'name') || '').trim();
+                if (!name || this.resolving) return;
+                this.resolving = true;
+                this.cardErrors.target = null;
+                this.resolvedHint = '';
+                try {
+                    const r = await ControlApi('/plans/resolve?name=' + encodeURIComponent(name));
+                    if (!r) {
+                        this.cardErrors.target = `Could not resolve '${name}' (see console)`;
+                        return;
+                    }
+                    this.setFieldValue('target', 'ra_hours', String(r.ra_hours));
+                    this.setFieldValue('target', 'dec_degrees', String(r.dec_degrees));
+                    this.setFieldValue('target', 'magnitude', r.magnitude ?? null);
+                    this.resolvedHint = ['Resolved as ' + (r.canonical_name || r.name), r.constellation, r.object_type,
+                        r.spectral_type ? 'type ' + r.spectral_type : null,
+                        r.redshift != null ? 'z=' + r.redshift : null,
+                        r.radial_velocity != null ? 'v=' + r.radial_velocity + ' km/s' : null,
+                        r.magnitude != null ? 'V=' + r.magnitude : null, r.resolver].filter(Boolean).join(' · ');
+                } finally {
+                    this.resolving = false;
+                }
             },
 
             setFieldValue(cardKey, fieldName, value, groupKey) {
