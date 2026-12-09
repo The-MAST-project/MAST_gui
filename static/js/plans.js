@@ -340,6 +340,11 @@
                 });
             },
 
+            // Approve, revive, postpone and delete record who acted: the user the GUI knows
+            _by() {
+                return '?by=' + encodeURIComponent(this.ownerName(this.currentUserUid));
+            },
+
             // Helpers to perform actions, then refresh
             async executePlan(ulid) {
                 if (!confirm('Execute plan ' + ulid + '?')) return;
@@ -349,19 +354,19 @@
 
             async approvePlan(ulid) {
                 if (!confirm('Approve plan ' + ulid + '?')) return;
-                try { await this._planPost('revive', [ulid]); } catch (e) { console.warn(e); }
+                try { await this._planPost('approve' + this._by(), [ulid]); } catch (e) { console.warn(e); }
                 await this.fetchPlans();
             },
 
             async revivePlan(ulid) {
                 if (!confirm('Revive plan ' + ulid + '?')) return;
-                try { await this._planPost('revive', [ulid]); } catch (e) { console.warn(e); }
+                try { await this._planPost('revive' + this._by(), [ulid]); } catch (e) { console.warn(e); }
                 await this.fetchPlans();
             },
 
             async postponePlan(ulid) {
                 if (!confirm('Postpone plan ' + ulid + '?')) return;
-                try { await this._planPost('postpone', [ulid]); } catch (e) { console.warn(e); }
+                try { await this._planPost('postpone' + this._by(), [ulid]); } catch (e) { console.warn(e); }
                 await this.fetchPlans();
             },
 
@@ -376,7 +381,7 @@
 
             async deletePlan(ulid) {
                 if (!confirm('Delete plan ' + ulid + '? This cannot be undone.')) return;
-                try { await this._planDelete('delete', [ulid]); } catch (e) { console.warn(e); }
+                try { await this._planDelete('delete' + this._by(), [ulid]); } catch (e) { console.warn(e); }
                 await this.fetchPlans();
             },
 
@@ -444,8 +449,15 @@
 
             // ── filtering ────────────────────────────────────────────────────
 
+            // When the plan was last handled: its newest event. A plan with none sorts last.
+            _lastHandled(p) {
+                const times = (p.events || []).map(e => Date.parse(e.when)).filter(t => !isNaN(t));
+                return times.length ? Math.max(...times) : -Infinity;
+            },
+
+            // Most recently handled first (Array.sort is stable, so ties keep their order)
             filteredPlans(tab) {
-                const list = this[tab] || [];
+                const list = [...(this[tab] || [])].sort((a, b) => this._lastHandled(b) - this._lastHandled(a));
                 const f = (this.filters[tab] || {}).criteria;
                 if (!f) return list;
                 return list.filter(p => this._matchesCriteria(p, f));
@@ -564,7 +576,7 @@
                 const ulids = this._targetUlids(tab);
                 if (!ulids.length) return;
                 if (!confirm(`Approve ${ulids.length} plan(s)?`)) return;
-                try { await this._planPost('revive', ulids); } catch (e) { console.warn(e); }
+                try { await this._planPost('approve' + this._by(), ulids); } catch (e) { console.warn(e); }
                 await this.fetchPlans();
             },
 
@@ -572,7 +584,7 @@
                 const ulids = this._targetUlids(tab);
                 if (!ulids.length) return;
                 if (!confirm(`Postpone ${ulids.length} plan(s)?`)) return;
-                try { await this._planPost('postpone', ulids); } catch (e) { console.warn(e); }
+                try { await this._planPost('postpone' + this._by(), ulids); } catch (e) { console.warn(e); }
                 await this.fetchPlans();
             },
 
@@ -580,7 +592,7 @@
                 const ulids = this._targetUlids(tab);
                 if (!ulids.length) return;
                 if (!confirm(`Revive ${ulids.length} plan(s)?`)) return;
-                try { await this._planPost('revive', ulids); } catch (e) { console.warn(e); }
+                try { await this._planPost('revive' + this._by(), ulids); } catch (e) { console.warn(e); }
                 await this.fetchPlans();
             },
 
@@ -588,7 +600,7 @@
                 const ulids = this._targetUlids(tab);
                 if (!ulids.length) return;
                 if (!confirm(`Delete ${ulids.length} plan(s)? This cannot be undone.`)) return;
-                try { await this._planDelete('delete', ulids); } catch (e) { console.warn(e); }
+                try { await this._planDelete('delete' + this._by(), ulids); } catch (e) { console.warn(e); }
                 await this.fetchPlans();
             },
 
