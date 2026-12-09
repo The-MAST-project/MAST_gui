@@ -1,0 +1,4 @@
+{% load activity_filters %}{# A stack of pills, one per in-progress activity; the card it sits in must be position-relative. Filled live by setActivityIndicator() in base.html #}
+<div id="activity-{{ component_id }}-pills" class="activity-pills">
+    {% for activity in activities %}{% with name=activity|format_activity_name %}{% if name != "Idle" %}<span class="badge rounded-pill bg-primary">{{ name }}</span>{% endif %}{% endwith %}{% endfor %}
+</div>
