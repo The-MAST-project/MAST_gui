@@ -8,7 +8,10 @@
             <div class="card unit-card {% if severity %}severity-{{ severity }}{% else %}{% if operational %}ready{% elif detected %}deployed{% else %}{% if planned %}planned{% else %}not-operational{% endif %}{% endif %}{% endif %}">
                 <div class="card-body text-center p-2">
                     <h6 class="mb-1 {% if severity %}text-severity-{{ severity }}{% endif %}">
-                        {% include 'components/activity_indicator.html' with activities=activities component_id=component_id %}
+                        <span class="activity-anchor">
+                            {% include 'components/activity_indicator.html' with activities=activities component_id=component_id %}
+                            {% include 'components/activity_pills.html' with activities=activities component_id=component_id %}
+                        </span>
                         {{ full_name }}
                         {% if in_development %}<i class="bi bi-cone-striped ms-1" style="color: #e69500;" data-bs-toggle="tooltip" data-bs-html="true" data-bs-title="Development mode<br>The unit auto-starts" role="img" aria-label="Development mode"></i>{% endif %}
                         {% if host %}<br><small>({{ host }})</small>{% endif %}

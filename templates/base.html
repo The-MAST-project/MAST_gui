@@ -156,13 +156,6 @@
     <!-- Modal Container for Profile -->
     <div id="profile-modal-container"></div>
 
-    <!-- Toast Container (top-right corner) -->
-    <div id="toast-container" 
-         class="position-fixed bottom-0 start-0 p-3" 
-         style="z-index: 2000; margin-top: 100px;">
-        <!-- Toasts appear here -->
-    </div>
-
     <!-- Bootstrap JS -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
     
@@ -265,9 +258,6 @@
                 update = JSON.parse(e.data);
                 console.log('SSE Handler: Parsed event data', update);
                 showEventDoms(update);
-                if (shoulShowEventCards(update)) {
-                    showEventCards(update);
-                }
             });
 
             eventSource.addEventListener('activity_refresh', function(e) {
@@ -315,64 +305,6 @@
         }, 10_000);
 
         connectSSE();
-
-        function shoulShowEventCards(update) {
-            // Determine if the event cards should be displayed based on current page and selected site
-
-            const currentPage = window.location.pathname;
-            const selectedSite = '{{ request.session.selected_site }}';
-            
-            console.log('SSE Handler: Filtering - Page:', currentPage, 'selectedSite:', selectedSite, 'Update:', update);
-            
-            // Check if we're on site_dashboard or unit_details
-            const isSiteDashboard = currentPage.match(/\/units\/?$/);
-            const isUnitDetails = currentPage.match(/\/units\/([^\/]+)\/?$/);
-            
-            console.log('SSE Handler: Page type - isSiteDashboard:', isSiteDashboard, 'isUnitDetails:', isUnitDetails);
-            
-            // Only show on units pages
-            if (!isSiteDashboard && !isUnitDetails) {
-                console.log('SSE Handler: REJECT - Not on units page');
-                return false;
-            }
-            
-            // Must match selected site
-            if (update.initiator.site !== selectedSite) {
-                console.log('SSE Handler: REJECT - Site mismatch. Toast site:', update.initiator.site, 'Selected:', selectedSite);
-                return false;
-            }
-            
-            // On site_dashboard: show all notifications for this site
-            if (isSiteDashboard) {
-                console.log('SSE Handler: ACCEPT - Site dashboard, matching site');
-                return true;
-            }
-            
-            // On unit_details: show only if machine matches selected unit
-            if (isUnitDetails) {
-                const selectedUnit = isUnitDetails[1]; // Extract unit name from URL
-                console.log('SSE Handler: On unit details page. Selected unit:', selectedUnit);
-                
-                // Show if it's a unit notification matching selected unit
-                if (update.initiator.type === 'unit' && update.initiator.hostname === selectedUnit) {
-                    console.log('SSE Handler: ACCEPT - Unit notification matches selected unit');
-                    return true;
-                }
-                
-                // Also show site-level components (controller, specs) on unit details
-                if (update.initiator.type === 'controller' || 
-                    update.initiator.type === 'spec') {
-                    console.log('SSE Handler: ACCEPT - Site-level component (controller/spec)');
-                    return true;
-                }
-                
-                console.log('SSE Handler: REJECT - Unit notification does not match. Toast machine:', update.initiator.type, update.initiator.hostname);
-                return false;
-            }
-            
-            console.log('SSE Handler: REJECT - Fell through all conditions');
-            return false;
-        }
 
         function showEventDoms(update) {
             // Update DOM elements as specified in the event
@@ -457,9 +389,33 @@
             setActivityIndicator(indicatorId, activities);
         }
 
+        // "MountActivities.Slewing", "<Activity.Idle: 0>" or "StartingUp" -> "Starting Up"
+        function formatActivityName(raw) {
+            let name = String(raw).split(':')[0].replace(/[<>]/g, '').trim();
+            if (name.includes('.')) name = name.split('.').pop();
+            return name === 'Idle' ? name : name.replace(/(?<!^)(?=[A-Z])/g, ' ');
+        }
+
+        // The card's pill stack: one pill per in-progress activity; Idle is not an activity.
+        function setActivityPills(indicatorId, activities) {
+            const pills = document.getElementById(indicatorId.replace(/-indicator$/, '-pills'));
+            if (!pills) return;
+            pills.replaceChildren(...activities
+                .flatMap(a => String(a).split(','))
+                .map(formatActivityName)
+                .filter(name => name && name !== 'Idle')
+                .map(name => {
+                    const pill = document.createElement('span');
+                    pill.className = 'badge rounded-pill bg-primary';
+                    pill.textContent = name;
+                    return pill;
+                }));
+        }
+
         function setActivityIndicator(indicatorId, activities) {
-            
-            // Find the indicator element
+            setActivityPills(indicatorId, activities);
+
+            // Find the indicator element (the pulsing heart)
             const indicator = document.getElementById(indicatorId);
             if (!indicator) {
                 console.warn(`SSE Handler: Activity indicator not found: #${indicatorId}`);
@@ -468,7 +424,7 @@
 
             // Update data attribute
             indicator.dataset.activities = activities.join(' ');
-            
+
             // Update display and classes based on activities
             if (activities.length === 1 && activities[0] === 'Idle') {
                 activities = [];
@@ -483,92 +439,13 @@
                 indicator.style.display = 'none';
                 indicator.title = '';
             }
-            
+
             // Reinitialize tooltip
             const tooltip = bootstrap.Tooltip.getInstance(indicator);
             if (tooltip) tooltip.dispose();
             new bootstrap.Tooltip(indicator);
-            
-            console.log(`SSE Handler: Updated activity indicator #${indicatorId}: `, indicator.title);
-        }
-        
-        function showEventCards(update) {
-            // Display event cards as toast notifications
 
-            // Get or create toast container
-            let container = document.querySelector('.toast-container');
-            if (!container) {
-                container = document.createElement('div');
-                container.className = 'toast-container position-fixed bottom-0 start-0 p-3';
-                container.style.zIndex = '9999';
-                document.body.appendChild(container);
-            }
-            
-            for (const card of update.cards) {
-                // Create toast element
-                const toastId = 'toast-' + Date.now();
-                const toastEl = document.createElement('div');
-                
-                // Use centralized color scheme
-                let initiator = update.initiator || {};
-                let type = card.type || 'info';
-                
-                // Get colors and icon from central scheme
-                let colors = getMastColors(type);
-                let icon = getMastIcon(type);
-                
-                toastEl.className = `toast`;
-                toastEl.style.border = `3px solid ${colors.border}`;
-                toastEl.style.boxShadow = '0 0.5rem 1rem rgba(0, 0, 0, 0.15)';
-                toastEl.id = toastId;
-                toastEl.setAttribute('role', 'alert');
-                toastEl.setAttribute('aria-live', 'assertive');
-                toastEl.setAttribute('aria-atomic', 'true');
-            
-                let detailsHtml = '';
-                if (card.details && card.details.length > 0) {
-                    detailsHtml = '<strong>Details:</strong><ul class="small mb-1 mt-1">';
-                    card.details.forEach(detail => {
-                        detailsHtml += `<li>${detail}</li>`;
-                    });
-                    detailsHtml += '</ul>';
-                }
-                
-                let durationHtml = '';
-                if (card.duration) {
-                    durationHtml = `<strong>Duration:</strong> ${card.duration}`;
-                }
-                
-                let from = `${initiator.hostname} (${initiator.site})`;
-            
-                toastEl.innerHTML = `
-                    <div class="d-flex mb-2 align-items-start">
-                        <i class="bi ${icon} ms-2 me-2 mt-1" style="font-size: 1.5rem; color: ${colors.border};"></i>
-                        <div class="toast-body flex-grow-1">
-                            <strong>From:</strong> ${from}<br>
-                            <strong>Component:</strong> ${card.component}<br>
-                            <strong>Message:</strong> ${card.message}<br>
-                            ${detailsHtml}
-                            ${durationHtml}
-                        </div>
-                        <button type="button" class="btn-close me-2 mt-2" data-bs-dismiss="toast" aria-label="Close"></button>
-                    </div>
-                `;
-            
-                container.appendChild(toastEl);
-                
-                // Show toast using Bootstrap
-                const toast = new bootstrap.Toast(toastEl, {
-                    autohide: true,
-                    delay: 10000  // 10 seconds
-                });
-                toast.show();
-                
-                // Remove from DOM after hidden
-                toastEl.addEventListener('hidden.bs.toast', function() {
-                    toastEl.remove();
-                });
-            }
+            console.log(`SSE Handler: Updated activity indicator #${indicatorId}: `, indicator.title);
         }
     });
     </script>
