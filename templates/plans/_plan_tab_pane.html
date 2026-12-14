@@ -234,6 +234,7 @@
     <span style="min-width: 10rem; margin-right: 1rem;">Owner</span>
     <span style="flex: 0 0 16rem; margin-right: 1rem;">Target</span>
     <span style="flex-grow: 1;">Instrument</span>
+    <span style="flex: 0 0 5rem; margin-right: 1rem; text-align: center;">Products</span>
     <!-- Bulk Actions dropdown -->
     <div class="ms-2" @click.stop>
       <div class="dropdown">
@@ -303,6 +304,16 @@
                   :title="instrumentSummary(p)"
                   x-html="instrumentSummary(p, true)"></span>
           </button>
+          <!-- Products column: fixed width so it stays aligned even when the plan has no products -->
+          <span class="d-flex justify-content-center align-items-center" @click.stop
+                style="flex: 0 0 5rem; margin-right: 1rem;">
+            <a class="btn btn-sm btn-outline-secondary" x-show="p.has_products" style="display:none;"
+               :href="(window.SCRIPT_PREFIX||'') + '/plans/' + p.ulid + '/products/'"
+               target="_blank"
+               x-tooltip="'View products (' + (p.executions||0) + ' execution' + ((p.executions===1)?'':'s') + ')'">
+              <i class="bi bi-collection"></i>
+            </a>
+          </span>
           <div class="dropdown me-2" @click.stop>
             <button class="btn btn-sm btn-secondary dropdown-toggle" type="button"
                 :id="'actions-{{ tab }}-' + p.ulid"
@@ -346,6 +357,16 @@
             <div class="accordion-body" style="padding: 0.75cm; padding-left: calc(2rem + 28px);padding-right: calc(3.5rem + 28px);"
                  x-data="planViewCards(p, (window.__PLANS_INIT || {}).fieldMeta || {})">
               {% include "plans/_plan_cards.html" %}
+              <!-- Products link, under the plan's cards; only when the plan produced products -->
+              <div class="mt-3 pt-3 border-top" x-show="p.has_products" style="display:none;">
+                <a class="btn btn-outline-primary btn-sm"
+                   :href="(window.SCRIPT_PREFIX||'') + '/plans/' + p.ulid + '/products/'"
+                   target="_blank">
+                  <i class="bi bi-collection me-1"></i>View products
+                  <span class="badge bg-light text-dark ms-1"
+                        x-text="(p.executions||0) + ' exec' + ((p.executions===1)?'':'s')"></span>
+                </a>
+              </div>
             </div>
           </template>
           <template x-if="!expanded[p.ulid]">

@@ -121,6 +121,21 @@ def plans_edit(request, ulid):
 
 
 @login_required
+def plans_products(request, ulid):
+    """A bare, standalone page (opened in its own tab) showing one plan's products: an execution
+    Gantt and the Stage -> producer -> files tree. Data is fetched client-side from the control
+    endpoint ``/data/plan-products/<ulid>``; this view only renders the shell (no app chrome)."""
+    return render(
+        request,
+        "plans/products.html",
+        {
+            "SCRIPT_PREFIX": request.META.get("SCRIPT_NAME", ""),
+            "ulid": ulid,
+        },
+    )
+
+
+@login_required
 def plans_index(request):
     """
     Renders the Plans page. Data is populated client-side via ControlApi('/plans/get').
