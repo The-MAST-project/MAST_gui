@@ -1,0 +1,94 @@
+{% load static %}
+{% load dynamic_urls %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Products — {{ ulid }}</title>
+
+    <!-- Bootstrap + icons + app stylesheet (reused for theme; no app shell) -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css" rel="stylesheet">
+    <link rel="stylesheet" href="{% get_dynamic_static_url 'css/colors.css' %}">
+    <link rel="stylesheet" href="{% get_dynamic_static_url 'css/main.css' %}">
+    <link rel="icon" type="image/x-icon" href="{% get_dynamic_static_url 'favicon.ico' %}">
+
+    <!-- JS9 (same vendored assets base.html loads) for in-browser FITS viewing -->
+    <link rel="stylesheet" type="text/css" href="{% get_dynamic_static_url 'js9/js9support.css' %}">
+    <link rel="stylesheet" type="text/css" href="{% get_dynamic_static_url 'js9/js9.css' %}">
+    <script type="text/javascript" src="{% get_dynamic_static_url 'js9/js9support.min.js' %}"></script>
+    <script type="text/javascript" src="{% get_dynamic_static_url 'js9/js9.min.js' %}"></script>
+    <script type="text/javascript" src="{% get_dynamic_static_url 'js9/js9plugins.js' %}"></script>
+    <script>
+      window.JS9Prefs = { colormap: "heat", scale: "log", contrast: 2.0, bias: 0.5, menu: "all" };
+      window.SCRIPT_PREFIX = "{{ SCRIPT_PREFIX|escapejs }}";
+      window.PLAN_ULID = "{{ ulid|escapejs }}";
+    </script>
+
+    <style>
+      body { margin: 0; background: #f5f6f8; }
+      .pp-identity { position: sticky; top: 0; z-index: 20; }
+      .pp-gantt-row-label { font-size: 0.8rem; fill: #495057; }
+      .pp-seg { stroke: rgba(0,0,0,0.12); stroke-width: 1; }
+      .pp-seg-focusing  { fill: #8e9bff; }
+      .pp-seg-acquiring { fill: #4dabf7; }
+      .pp-seg-guiding   { fill: #51cf66; }
+      .pp-seg-spec      { fill: #ffa94d; }
+      .pp-seg-label { font-size: 0.72rem; fill: #212529; pointer-events: none; }
+      .pp-tile img { width: 150px; height: 150px; object-fit: cover; background:#e9ecef; border-radius: 4px; }
+      .pp-tile { width: 150px; }
+      .pp-tile .pp-name { font-size: 0.68rem; word-break: break-all; line-height: 1.1; }
+      .pp-fits-btn { width:150px; height:150px; }
+      #js9-modal .js9 { width: 100%; }
+      details > summary { cursor: pointer; }
+      .pp-badge-completed { background:#51cf66; } .pp-badge-failed { background:#ff6b6b; }
+      .pp-badge-aborted, .pp-badge-canceled { background:#adb5bd; }
+      .pp-badge-running { background:#4dabf7; } .pp-badge-unknown { background:#adb5bd; }
+    </style>
+</head>
+<body>
+  <!-- Slim identity bar (the only chrome) -->
+  <div class="pp-identity bg-white border-bottom px-4 py-2 d-flex align-items-center gap-3">
+    <i class="bi bi-collection fs-5 text-secondary"></i>
+    <div class="flex-grow-1">
+      <div class="d-flex align-items-center gap-2">
+        <strong id="pp-target" class="fs-5">…</strong>
+        <span id="pp-outcome" class="badge rounded-pill text-dark">…</span>
+      </div>
+      <div class="text-muted small"><code id="pp-ulid">{{ ulid }}</code> <span id="pp-when"></span></div>
+    </div>
+    <div id="pp-exec-switch"></div>
+  </div>
+
+  <div class="container-fluid py-3">
+    <div id="pp-gantt" class="card mb-3" style="display:none;">
+      <div class="card-header py-2"><strong>Execution timeline</strong></div>
+      <div class="card-body"><div id="pp-gantt-svg"></div></div>
+    </div>
+    <div id="pp-tree"></div>
+    <div id="pp-empty" class="text-muted p-4" style="display:none;">No products for this plan.</div>
+  </div>
+
+  <!-- JS9 modal (a FITS opens here on demand) -->
+  <div class="modal fade" id="js9-modal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header py-2">
+          <strong class="modal-title" id="js9-title">FITS</strong>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          <div class="JS9Menubar" data-width="680px" data-height="42px"></div>
+          <div class="JS9" id="JS9" data-width="680px" data-height="680px"></div>
+          <div class="JS9Colorbar" data-width="680px" data-height="24px"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="{% get_dynamic_static_url 'js/api.js' %}"></script>
+  <script src="{% get_dynamic_static_url 'js/plan_products.js' %}"></script>
+</body>
+</html>
