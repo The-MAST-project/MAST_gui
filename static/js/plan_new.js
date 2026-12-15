@@ -441,7 +441,8 @@
                         this.error = 'Submission failed — check browser console for details.';
                         return;
                     }
-                    window.location.href = (window.__PLAN_NEW_INIT || {}).plansUrl || '/plans/';
+                    // Land on the Submitted tab so the just-submitted plan is visible.
+                    window.location.href = ((window.__PLAN_NEW_INIT || {}).plansUrl || '/plans/') + '#submitted';
                 } catch (e) {
                     this.error = 'Submission failed: ' + e;
                 }

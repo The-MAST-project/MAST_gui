@@ -89,6 +89,14 @@
                     const target = e.target.getAttribute('data-bs-target') || '';
                     this.activeTab = target.replace('#pane-', '');
                 });
+                // Open a tab named in the URL hash (e.g. after submitting a new plan we land on
+                // …/plans/#submitted). Falls back to the template's default (pending).
+                const wantedTab = (location.hash || '').replace(/^#/, '');
+                if (TABS.includes(wantedTab)) {
+                    const btn = document.getElementById('tab-' + wantedTab);
+                    if (btn && window.bootstrap && bootstrap.Tab) bootstrap.Tab.getOrCreateInstance(btn).show();
+                    this.activeTab = wantedTab;
+                }
                 this.fetchPlans();
             },
 
