@@ -259,11 +259,11 @@
 
             /**
              * The Instrument column of the plans list: what the spectrograph does for the plan.
-             *   no instrument       Acquisition (with guiding) only, or Acquisition only when target.with_guiding is false
-             *   highspec            highspec: disperser <name|unknown>, <n> exposures of <duration> seconds
-             *   deepspec            deepspec: <n> exposures of <duration> seconds
-             * and ", ThAr" after either when the calibration lamp is on. A highspec plan that names no
-             * disperser (the grating: `spec.settings.disperser`) says "disperser unknown".
+             *   no instrument   Acquisition (with guiding) only, or Acquisition only when target.with_guiding is false
+             *   highspec        highspec: <disperser> <n>×<duration>s per series (e.g. "Ca 1×10s, Mg 2×20s")
+             *   deepspec        deepspec: <n>×<duration>s
+             * Calibration series are prefixed "calibration:" and show the lamp (ThAr/qTh) + filter.
+             * A highspec series whose grating is not yet chosen shows "?" for the disperser.
              */
             instrumentSummary(p, markup = false) {
                 // `markup`: the values in <b>, HTML-escaped, for x-html; otherwise plain text (a tooltip)
@@ -277,24 +277,23 @@
                 }
 
                 const name = b(String(spec.instrument).toLowerCase());
-                const parts = [];
-                if (spec.instrument === 'highspec') {
-                    const grating = spec.settings && spec.settings.disperser;  // Ca, Mg, Halpha or Empty
-                    parts.push('disperser ' + b(grating || 'unknown'));
-                }
+                const isHigh = spec.instrument === 'highspec';
+                const series = (spec.settings && Array.isArray(spec.settings.series)) ? spec.settings.series : [];
+                if (!series.length) return name;
 
-                const n = spec.requested_number_of_exposures;
-                const duration = spec.requested_exposure_duration;
-                if (n != null && duration != null) {
-                    parts.push(b(n) + (n === 1 ? ' exposure' : ' exposures') + ' of ' + b(duration) + ' seconds');
-                } else if (n != null) {
-                    parts.push(b(n) + (n === 1 ? ' exposure' : ' exposures'));
-                } else if (duration != null) {
-                    parts.push(b(duration) + ' seconds');
-                }
+                const desc = s => {
+                    const bits = [];
+                    if (isHigh) bits.push(b((s.disperser && s.disperser !== 'Empty') ? s.disperser : '?'));
+                    const n = s.number_of_exposures, d = s.exposure_duration;
+                    bits.push(b(n == null ? '?' : n) + '×' + b(d == null ? '?' : d) + 's');
+                    if (s.kind === 'calibration' && s.lamp_on)
+                        bits.push((isHigh ? 'ThAr' : 'qTh') + (s.filter && s.filter !== 'Empty' ? ' ' + b(s.filter) : ''));
+                    return bits.join(' ');
+                };
 
-                if (spec.calibration && spec.calibration.lamp_on) parts.push('ThAr');
-                return name + (parts.length ? ': ' + parts.join(', ') : '');
+                const kind = series[0].kind || 'science';
+                const body = (kind === 'calibration' ? 'calibration: ' : '') + series.map(desc).join(', ');
+                return name + ': ' + body;
             },
 
             // "Requested units: mast01, ns:3,5", or '' when the plan has none
