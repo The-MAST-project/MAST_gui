@@ -299,9 +299,8 @@
                     return bits.join(' ');
                 };
 
-                const kind = series[0].kind || 'science';
-                const body = (kind === 'calibration' ? 'calibration: ' : '') + series.map(desc).join(', ');
-                return name + ': ' + body;
+                // The science/calibration kind is shown by the marker icon, not spelled out here.
+                return name + ': ' + series.map(desc).join(', ');
             },
 
             // The run's kind for the summary marker: 'science' | 'calibration' | null (no spectrograph).
