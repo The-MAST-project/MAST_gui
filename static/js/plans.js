@@ -304,6 +304,14 @@
                 return name + ': ' + body;
             },
 
+            // The run's kind for the summary marker: 'science' | 'calibration' | null (no spectrograph).
+            specKind(p) {
+                const spec = (p && p.spec) || {};
+                const series = (spec.settings && spec.settings.series) || [];
+                if (!spec.instrument || !series.length) return null;
+                return series[0].kind || 'science';
+            },
+
             // "Requested units: mast01, ns:3,5", or '' when the plan has none
             unitsLine(p) {
                 const list = this.unitsList(p);
