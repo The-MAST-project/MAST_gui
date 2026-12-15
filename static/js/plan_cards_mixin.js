@@ -18,6 +18,14 @@
  *   openDatePicker(...)             — default: no-op
  *   setModeValue(...)               — default: no-op
  */
+// The exposure series replaces these scalar spec fields in the form: they are derived
+// server-side (plans/highspec_exposure_series_design.md), and `calibration` (lamp+filter)
+// now lives per series. The series editor is their authoring surface.
+const SERIES_REPLACES_SPEC_FIELDS = new Set([
+    'requested_exposure_duration', 'requested_number_of_exposures', 'max_exposure_duration',
+]);
+const SERIES_DISPERSERS = ['Ca', 'Mg', 'Halpha'];  // real gratings; "Empty" is the "— choose —" placeholder
+
 function planCardsMixin() {
     return {
         cards: [],
@@ -29,9 +37,12 @@ function planCardsMixin() {
 
             for (const [key, entry] of Object.entries(meta)) {
                 if (entry._is_group) {
-                    const fields = this._flatFields(entry.fields)
+                    let fields = this._flatFields(entry.fields)
                         .filter(f => !f.hidden)
                         .map(f => f.options_key ? { ...f, options: this[f.options_key] || f.options } : f);
+                    // Spec: the exposure-series editor owns count/duration/disperser/calibration.
+                    if (key === 'spec')
+                        fields = fields.filter(f => !SERIES_REPLACES_SPEC_FIELDS.has(f.name) && f._groupKey !== 'calibration');
                     cardMap[key] = {
                         key,
                         label: entry.label,
@@ -147,6 +158,44 @@ function planCardsMixin() {
         openDatePicker()                {},
         setModeValue()                  {},
 
+        // ---- Exposure series (read side; shared by editable + readonly) ----------------
+        // The series live at plan.spec.settings.series. A plan is kind-homogeneous (all
+        // science or all calibration); highspec has many (one per disperser), deepspec one.
+        seriesEditable: false,  // planNewPage sets this true
+        specInstrument()  { return this.getFieldValue('spec', 'instrument'); },
+        seriesOf()        { return (this.plan && this.plan.spec && this.plan.spec.settings && this.plan.spec.settings.series) || []; },
+        seriesKind()      { const s = this.seriesOf(); return s.length ? (s[0].kind || 'science') : (this._seriesKind || 'science'); },
+        dispersers()      { return SERIES_DISPERSERS; },
+        isHighspec()      { return this.specInstrument() === 'highspec'; },
+        canAddSeries()    { return this.seriesEditable && this.isHighspec(); },
+        seriesFilters()   {
+            return this.isHighspec()
+                ? (this.filter_options || [])
+                : ((window.__PLAN_NEW_INIT || {}).qth_filter_options || this.qth_filter_options || []);
+        },
+        // no-op edit hooks (planNewPage overrides)
+        selectSeriesKind() {},
+        addSeries()        {},
+        removeSeries()     {},
+        setSeriesField()   {},
+
+        _specSummaryItems() {
+            const instr = this.getFieldValue('spec', 'instrument');
+            if (!instr) return [{ message: 'Not selected' }];
+            const series = this.seriesOf();
+            const items = [{ message: instr, bold: true }];
+            if (!series.length) {
+                items.push({ message: 'no series', plain: true });
+            } else {
+                items.push({ message: series[0].kind || 'science', plain: true });
+                if (instr === 'highspec')
+                    items.push({ message: series.map(s => (s.disperser && s.disperser !== 'Empty') ? s.disperser : '—').join('+'), plain: true });
+                const total = series.reduce((a, s) => a + (Number(s.number_of_exposures) || 0) * (Number(s.exposure_duration) || 0), 0);
+                items.push({ message: `${series.length} series · ${total}s`, plain: true });
+            }
+            return items.map((item, i) => i < items.length - 1 && item.message ? { ...item, message: item.message + ',' } : item);
+        },
+
         cardSummaryItems(card) {
             const key = card.key;
 
@@ -161,15 +210,7 @@ function planCardsMixin() {
                 }));
             }
 
-            if (key === 'spec') {
-                const instr = this.getFieldValue('spec', 'instrument');
-                if (!instr) return [{ message: 'Not selected' }];
-                return card.summaryFields.map(sf => ({
-                    label: sf.label,
-                    value: this.getFieldValue(key, sf.name, sf._groupKey),
-                    unit: sf.unit,
-                }));
-            }
+            if (key === 'spec') return this._specSummaryItems();
 
             return card.summaryFields.map(sf => ({
                 label: sf.label,

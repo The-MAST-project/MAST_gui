@@ -23,13 +23,14 @@
             },
 
             isFormValid() {
-                return this.hasUnits() && validation.isFormValid.call(this);
+                return this.hasUnits() && this.seriesBlockers().length === 0 && validation.isFormValid.call(this);
             },
 
             submitBlockers() {
                 const reasons = validation.submitBlockers.call(this);
                 if (!this.hasUnits())
                     reasons.unshift('<span style="font-weight:700;font-style:italic">Requested units</span> is required');
+                reasons.push(...this.seriesBlockers());
                 return reasons;
             },
 
@@ -41,6 +42,12 @@
             initialPlan: null,
             specDefaults: {},
             filter_options: (window.__PLAN_NEW_INIT || {}).filter_options || [],
+            qth_filter_options: (window.__PLAN_NEW_INIT || {}).qth_filter_options || [],
+
+            // Exposure series (edit side). A plan is kind-homogeneous; `_seriesKind` is the
+            // chosen kind even before any series exists, so the kind selector has a value.
+            seriesEditable: true,
+            _seriesKind: 'science',
 
             // UI state
             cardErrors: {},   // { cardKey: string|null }
@@ -70,6 +77,9 @@
                             data.owner = init.currentUserUid || null;
                     }
                     this.plan = data;
+                    // Series editor: adopt an existing plan's chosen kind (plans are homogeneous).
+                    const s0 = data && data.spec && data.spec.settings && data.spec.settings.series && data.spec.settings.series[0];
+                    if (s0 && s0.kind) this._seriesKind = s0.kind;
                     this.initialPlan = JSON.parse(JSON.stringify(data));
                     this.cards = this._buildCards(meta);
                     for (const card of this.cards) {
@@ -131,6 +141,12 @@
 
             setFieldValue(cardKey, fieldName, value, groupKey) {
                 if (!this.plan) return;
+                // The instrument drives the series editor (row shape, disperser, filter wheel).
+                // Switching it mid-edit resets the exposure-series subsection (with a confirm).
+                if (cardKey === 'spec' && fieldName === 'instrument') {
+                    this.selectInstrument(value === '' ? null : value);
+                    return;
+                }
                 // Coerce string values to number when field options are numeric
                 const fieldMeta = this._findFieldMeta(cardKey, fieldName, groupKey);
                 // "— choose —" is no value: null, not "" (which the server would refuse as an instrument)
@@ -210,31 +226,7 @@
                     );
                 }
 
-                if (key === 'spec') {
-                    const instr = this.getFieldValue('spec', 'instrument');
-                    if (!instr) return [{ message: 'Not selected' }];
-
-                    const items = [];
-                    items.push({ message: instr, bold: true });
-
-                    // The exposure series is the spectrograph's (control acquisition design 3.2).
-                    const duration = this.getFieldValue('spec', 'requested_exposure_duration');
-                    const nExp = this.getFieldValue('spec', 'requested_number_of_exposures');
-                    if (duration != null)
-                        items.push({ message: `${duration} seconds`, plain: true });
-                    if (nExp != null && nExp > 1)
-                        items.push({ message: `${nExp} exposures`, plain: true });
-
-                    const lampOn = this.getFieldValue('spec', 'lamp_on', 'calibration');
-                    if (lampOn) {
-                        const filter = this.getFieldValue('spec', 'filter', 'calibration');
-                        items.push({ message: filter ? `ThAr ${filter}` : 'ThAr', plain: true });
-                    }
-
-                    return items.map((item, i) =>
-                        i < items.length - 1 && item.message ? { ...item, message: item.message + ',' } : item
-                    );
-                }
+                if (key === 'spec') return this._specSummaryItems();
 
                 if (key === '_details') {
                     const items = [];
@@ -319,6 +311,119 @@
                 return items.length ? items : [{ message: 'Default' }];
             },
 
+            // ---- Exposure series (edit side) -----------------------------------------
+            // The kind is tracked on `_seriesKind` (one source), so the kind radios bind to
+            // something that exists even before any series does.
+            seriesKind() { return this._seriesKind; },
+
+            _blankSeries(kind) {
+                const s = { kind: kind || 'science' };
+                if (this.isHighspec()) s.disperser = 'Empty';
+                s.number_of_exposures = 1;
+                s.exposure_duration = null;
+                if (kind === 'calibration') { s.lamp_on = true; s.filter = 'Empty'; }
+                return s;
+            },
+
+            _ensureSettings() {
+                const spec = this.plan.spec || (this.plan.spec = {});
+                if (!spec.settings || typeof spec.settings !== 'object') spec.settings = { series: [] };
+                if (!Array.isArray(spec.settings.series)) spec.settings.series = [];
+            },
+
+            // Is there anything a reset would discard? (switching is silent on a pristine seed)
+            _seriesHasContent() {
+                const series = this.seriesOf();
+                if (series.length > 1) return true;
+                return series.some(s =>
+                    (s.exposure_duration != null && s.exposure_duration !== '') ||
+                    (s.disperser && s.disperser !== 'Empty') ||
+                    (s.number_of_exposures != null && Number(s.number_of_exposures) !== 1) ||
+                    (s.kind === 'calibration' && s.filter && s.filter !== 'Empty')
+                );
+            },
+
+            selectInstrument(value) {
+                const spec = this.plan.spec || (this.plan.spec = {});
+                const current = spec.instrument ?? null;
+                if (value === current) return;
+                if (this._seriesHasContent() && !window.confirm('Switching the instrument clears the exposure series. Continue?')) {
+                    this._bounce(v => { spec.instrument = v; }, current);  // snap the <select> back
+                    return;
+                }
+                spec.instrument = value;
+                if (this.validateByName) this.validateByName('spec', 'instrument', undefined, value);
+                if (value) {
+                    this._ensureSettings();
+                    spec.settings.series = [this._blankSeries(this._seriesKind)];
+                } else {
+                    spec.settings = null;
+                }
+            },
+
+            selectSeriesKind(kind) {
+                if (kind === this._seriesKind) return;
+                if (this._seriesHasContent() && !window.confirm('Switching the kind clears the exposure series. Continue?')) {
+                    this._bounce(v => { this._seriesKind = v; }, this._seriesKind);  // snap the radios back
+                    return;
+                }
+                this._seriesKind = kind;
+                if (this.specInstrument()) {
+                    this._ensureSettings();
+                    this.plan.spec.settings.series = [this._blankSeries(kind)];
+                }
+            },
+
+            // Bounce a bound value through a non-matching placeholder so Alpine re-asserts the
+            // native control's selection after a declined confirm (no DOM ref needed).
+            _bounce(set, value) {
+                set('__revert__');
+                this.$nextTick(() => set(value));
+            },
+
+            addSeries() {
+                if (!this.canAddSeries()) return;
+                this._ensureSettings();
+                this.plan.spec.settings.series.push(this._blankSeries(this._seriesKind));
+            },
+
+            removeSeries(i) {
+                this._ensureSettings();
+                const series = this.plan.spec.settings.series;
+                series.splice(i, 1);
+                if (series.length === 0) series.push(this._blankSeries(this._seriesKind));
+            },
+
+            setSeriesField(i, name, value) {
+                this._ensureSettings();
+                const s = this.plan.spec.settings.series[i];
+                if (!s) return;
+                if (name === 'number_of_exposures' || name === 'exposure_duration')
+                    value = (value === '' || value == null || Number.isNaN(value)) ? null : Number(value);
+                s[name] = value;
+            },
+
+            // Reasons the exposure series is not submittable (empty unless an instrument is set).
+            seriesBlockers() {
+                const reasons = [];
+                const instr = this.specInstrument();
+                if (!instr) return reasons;  // acquisition-only plan
+                const series = this.seriesOf();
+                if (!series.length) { reasons.push('<span style="font-weight:700;font-style:italic">Exposure series</span> is required'); return reasons; }
+                series.forEach((s, i) => {
+                    const n = i + 1;
+                    if (instr === 'highspec' && (!s.disperser || s.disperser === 'Empty'))
+                        reasons.push(`Series ${n}: choose a disperser`);
+                    if (s.exposure_duration == null || !(Number(s.exposure_duration) > 0))
+                        reasons.push(`Series ${n}: exposure duration required`);
+                    if (!(Number(s.number_of_exposures) >= 1))
+                        reasons.push(`Series ${n}: number of exposures must be ≥ 1`);
+                    if (s.kind === 'calibration' && s.lamp_on && (!s.filter || s.filter === 'Empty'))
+                        reasons.push(`Series ${n}: filter required when the lamp is on`);
+                });
+                return reasons;
+            },
+
             isValid() {
                 return this.isFormValid();
             },
@@ -336,7 +441,8 @@
                         this.error = 'Submission failed — check browser console for details.';
                         return;
                     }
-                    window.location.href = (window.__PLAN_NEW_INIT || {}).plansUrl || '/plans/';
+                    // Land on the Submitted tab so the just-submitted plan is visible.
+                    window.location.href = ((window.__PLAN_NEW_INIT || {}).plansUrl || '/plans/') + '#submitted';
                 } catch (e) {
                     this.error = 'Submission failed: ' + e;
                 }

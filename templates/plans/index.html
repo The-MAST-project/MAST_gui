@@ -61,7 +61,17 @@
 
 <!-- Add minimal CSS for JSON tree toggles -->
 <style>
-/* filepath: /home/mast/PycharmProjects/MAST_gui/templates/plans/index.html (inline styles) */
+/* Accentuate the selected plans tab: tinted fill, blue accent bar, bold label. */
+#plansTabs .nav-link { color: #495057; }
+#plansTabs .nav-link:hover { background-color: #f1f3f5; }
+#plansTabs .nav-link.active {
+    font-weight: 600;
+    color: #084298;
+    background-color: #e7f1ff;
+    border-top: 3px solid #0d6efd;
+}
+#plansTabs .nav-link.active .badge { background-color: #cfe2ff !important; color: #084298 !important; }
+
 .json-toggle { cursor: pointer; user-select: none; color: #0d6efd; margin-right: 6px; }
 .json-key { color: #6f42c1; }
 .json-type { color: #6c757d; margin-left: 6px; font-size: 0.9em; }

@@ -248,6 +248,8 @@
                     </div><!-- end x-for root -->
                 </template>
                 </template><!-- end !card.type -->
+
+                {% include "plans/_spec_series.html" %}
             </div>
             <!-- Validation error -->
             <div class="card-footer text-danger small" x-show="cardErrors && cardErrors[card.key]" x-text="cardErrors && cardErrors[card.key]"></div>

@@ -74,29 +74,7 @@
                 }
 
                 if (key === 'spec') {
-                    const instr = this.getFieldValue('spec', 'instrument');
-                    if (!instr) return [{ message: 'Not selected' }];
-
-                    const items = [];
-                    items.push({ message: instr, bold: true });
-
-                    // The exposure series is the spectrograph's (control acquisition design 3.2).
-                    const duration = this.getFieldValue('spec', 'requested_exposure_duration');
-                    const nExp = this.getFieldValue('spec', 'requested_number_of_exposures');
-                    if (duration != null)
-                        items.push({ message: `${duration} seconds`, plain: true });
-                    if (nExp != null && nExp > 1)
-                        items.push({ message: `${nExp} exposures`, plain: true });
-
-                    const lampOn = this.getFieldValue('spec', 'lamp_on', 'calibration');
-                    if (lampOn) {
-                        const filter = this.getFieldValue('spec', 'filter', 'calibration');
-                        items.push({ message: filter ? `ThAr ${filter}` : 'ThAr', plain: true });
-                    }
-
-                    return items.map((item, i) =>
-                        i < items.length - 1 && item.message ? { ...item, message: item.message + ',' } : item
-                    );
+                    return this._specSummaryItems();
                 }
 
                 if (key === '_details') {
