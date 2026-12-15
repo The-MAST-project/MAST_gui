@@ -35,13 +35,7 @@ def plans_new(request):
         logger.exception(f"plans_new: failed to build field metadata: {e}")
         field_meta_json = "{}"
 
-    try:
-        from common.config import Config
-
-        filter_options = Config().get_thar_filters()
-    except Exception as e:
-        logger.warning(f"plans_new: could not fetch ThAr filter options: {e}")
-        filter_options = []
+    filter_options, qth_filter_options = _filter_options()
 
     from django.urls import reverse
 
@@ -62,10 +56,33 @@ def plans_new(request):
             "SCRIPT_PREFIX": request.META.get("SCRIPT_NAME", ""),
             "field_meta_json": field_meta_json,
             "filter_options_json": json.dumps(filter_options),
+            "qth_filter_options_json": json.dumps(qth_filter_options),
             "current_user_uid": str(user.uid),
             "owners_json": json.dumps(owners),
         },
     )
+
+
+def _filter_options() -> tuple[list[str], list[str]]:
+    """The calibration filter wheels' filters: ThAr (highspec) and qTh (deepspec). The series
+    editor picks the list by instrument. Each is independent -- a missing wheel yields []."""
+    thar: list[str] = []
+    qth: list[str] = []
+    try:
+        from common.config import Config
+
+        config = Config()
+        try:
+            thar = config.get_thar_filters()
+        except Exception as e:
+            logger.warning(f"could not fetch ThAr filter options: {e}")
+        try:
+            qth = config.get_qth_filters()
+        except Exception as e:
+            logger.warning(f"could not fetch qTh filter options: {e}")
+    except Exception as e:
+        logger.warning(f"could not reach the config for filter options: {e}")
+    return thar, qth
 
 
 @login_required
@@ -86,13 +103,7 @@ def plans_edit(request, ulid):
         logger.exception(f"plans_edit: failed to build field metadata: {e}")
         field_meta_json = "{}"
 
-    try:
-        from common.config import Config
-
-        filter_options = Config().get_thar_filters()
-    except Exception as e:
-        logger.warning(f"plans_edit: could not fetch ThAr filter options: {e}")
-        filter_options = []
+    filter_options, qth_filter_options = _filter_options()
 
     from django.urls import reverse
 
@@ -113,6 +124,7 @@ def plans_edit(request, ulid):
             "SCRIPT_PREFIX": request.META.get("SCRIPT_NAME", ""),
             "field_meta_json": field_meta_json,
             "filter_options_json": json.dumps(filter_options),
+            "qth_filter_options_json": json.dumps(qth_filter_options),
             "current_user_uid": str(user.uid),
             "owners_json": json.dumps(owners),
             "edit_ulid": ulid,
