@@ -400,17 +400,17 @@
             async showPlanFile(ulid, state) {
                 try {
                     const r = await ControlApi('/plans/toml/' + encodeURIComponent(ulid) + '?state=' + encodeURIComponent(state || ''));
-                    if (!r) { this.fileModal = { title: ulid, html: '<span class="text-danger">Could not load the file.</span>' }; }
-                    else { this.fileModal = { title: r.filename || ulid, html: this._colorizeToml(r.toml || '') }; }
+                    if (!r) { this.fileModal = { title: ulid, path: '', html: '<span class="text-danger">Could not load the file.</span>' }; }
+                    else { this.fileModal = { title: r.filename || ulid, path: r.share_path || '', html: this._colorizeToml(r.toml || '') }; }
                 } catch (e) {
-                    this.fileModal = { title: ulid, html: '<span class="text-danger">' + String(e) + '</span>' };
+                    this.fileModal = { title: ulid, path: '', html: '<span class="text-danger">' + String(e) + '</span>' };
                 }
                 bootstrap.Modal.getOrCreateInstance(document.getElementById('plan-file-modal')).show();
             },
 
             // A tiny line-based TOML highlighter (no new dependency): comments, [sections],
             // [[arrays]] and key = value with typed values.
-            fileModal: { title: '', html: '' },
+            fileModal: { title: '', path: '', html: '' },
             _colorizeToml(text) {
                 const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
                 const val = v => {

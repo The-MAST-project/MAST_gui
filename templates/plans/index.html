@@ -49,6 +49,8 @@
 					<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
 				</div>
 				<div class="modal-body">
+					<div class="text-muted small mb-2" style="font-family:monospace; word-break:break-all;"
+					     x-show="fileModal.path"><i class="bi bi-hdd-network me-1"></i><span x-text="fileModal.path"></span></div>
 					<pre class="plan-toml mb-0"><code x-html="fileModal.html"></code></pre>
 				</div>
 			</div>
