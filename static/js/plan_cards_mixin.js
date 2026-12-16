@@ -51,10 +51,12 @@ function planCardsMixin() {
                     };
                 }
             }
-            // Collect top-level scalar fields into a Details card
+            // Collect top-level scalar fields into a Details card. In the editor, name and
+            // execution are rendered in the preamble, so keep them out of Details there.
             const detailsFields = [];
             for (const [key, entry] of Object.entries(meta)) {
                 if (!entry._is_group && !entry.hidden) {
+                    if (this.seriesEditable && (key === 'name' || key === 'execution')) continue;
                     detailsFields.push({ ...entry, name: key });
                 }
             }
@@ -151,6 +153,7 @@ function planCardsMixin() {
             return false;
         },
         cardBorderClass(key)            { return ''; },
+        cardVisible(key)                { return true; },  // planNewPage gates target/spec by the preamble checkboxes
         fieldBorderClass(cardKey, field){ return ''; },
         fieldError(cardKey, field)      { return null; },
         setFieldValue()                 {},
@@ -159,12 +162,12 @@ function planCardsMixin() {
         setModeValue()                  {},
 
         // ---- Exposure series (read side; shared by editable + readonly) ----------------
-        // The series live at plan.spec.settings.series. A plan is kind-homogeneous (all
-        // science or all calibration); highspec has many (one per disperser), deepspec one.
+        // The series live at plan.spec.settings.series. Each is independent: `calibration`
+        // lights a lamp+filter, else the camera(s) just expose. Highspec has many (one per
+        // disperser), deepspec one.
         seriesEditable: false,  // planNewPage sets this true
         specInstrument()  { return this.getFieldValue('spec', 'instrument'); },
         seriesOf()        { return (this.plan && this.plan.spec && this.plan.spec.settings && this.plan.spec.settings.series) || []; },
-        seriesKind()      { const s = this.seriesOf(); return s.length ? (s[0].kind || 'science') : (this._seriesKind || 'science'); },
         dispersers()      { return SERIES_DISPERSERS; },
         isHighspec()      { return this.specInstrument() === 'highspec'; },
         canAddSeries()    { return this.seriesEditable && this.isHighspec(); },
@@ -174,7 +177,6 @@ function planCardsMixin() {
                 : ((window.__PLAN_NEW_INIT || {}).qth_filter_options || this.qth_filter_options || []);
         },
         // no-op edit hooks (planNewPage overrides)
-        selectSeriesKind() {},
         addSeries()        {},
         removeSeries()     {},
         setSeriesField()   {},
@@ -187,11 +189,12 @@ function planCardsMixin() {
             if (!series.length) {
                 items.push({ message: 'no series', plain: true });
             } else {
-                items.push({ message: series[0].kind || 'science', plain: true });
                 if (instr === 'highspec')
                     items.push({ message: series.map(s => (s.disperser && s.disperser !== 'Empty') ? s.disperser : '—').join('+'), plain: true });
                 const total = series.reduce((a, s) => a + (Number(s.number_of_exposures) || 0) * (Number(s.exposure_duration) || 0), 0);
-                items.push({ message: `${series.length} series · ${total}s`, plain: true });
+                let line = `${series.length} series · ${total}s`;
+                if (series.some(s => s.calibration)) line += ' · calibration';
+                items.push({ message: line, plain: true });
             }
             return items.map((item, i) => i < items.length - 1 && item.message ? { ...item, message: item.message + ',' } : item);
         },

@@ -305,25 +305,16 @@
                   x-html="p.target && p.target.name
                     ? p.target.name
                     : '<b>RA:</b> ' + (p.target ? Number(p.target.ra_hours).toFixed(4) : '?') + ', <b>Dec:</b> ' + (p.target ? Number(p.target.dec_degrees).toFixed(4) : '?')"></span>
-            <!-- Instrument: a marker for science vs calibration, then the series summary -->
+            <!-- Instrument: a beaker marker when the plan has a calibration series, then the summary -->
             <span style="flex-grow: 1; min-width: 0; display: flex; align-items: center; gap: 0.45rem;">
-              <span x-show="specKind(p)" style="flex-shrink: 0; line-height: 1; color: #6c757d;"
-                    x-tooltip="specKind(p) === 'calibration' ? 'Calibration run' : 'Science run'">
-                <template x-if="specKind(p) === 'calibration'">
+              <template x-if="hasCalibration(p)">
+                <span style="flex-shrink: 0; line-height: 1; color: #6c757d;" x-tooltip="'has a calibration series'">
                   <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="0.9" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
                     <path d="M6.2 2v3.6L3.1 11.3A1.2 1.2 0 0 0 4.15 13h7.7a1.2 1.2 0 0 0 1.05-1.7L9.8 5.6V2"/>
                     <path d="M5.3 2h5.4"/><path d="M4.6 9.4h6.8"/>
                   </svg>
-                </template>
-                <template x-if="specKind(p) === 'science'">
-                  <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="0.9" aria-hidden="true">
-                    <circle cx="8" cy="8" r="1.1" fill="currentColor" stroke="none"/>
-                    <ellipse cx="8" cy="8" rx="6.6" ry="2.7"/>
-                    <ellipse cx="8" cy="8" rx="6.6" ry="2.7" transform="rotate(60 8 8)"/>
-                    <ellipse cx="8" cy="8" rx="6.6" ry="2.7" transform="rotate(120 8 8)"/>
-                  </svg>
-                </template>
-              </span>
+                </span>
+              </template>
               <span style="min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;"
                     :class="p.spec && p.spec.instrument ? '' : 'text-muted'"
                     :title="instrumentSummary(p)"
@@ -351,29 +342,38 @@
                 <li><hr class="dropdown-divider"></li>
               {% endif %}
               {% if tab == "submitted" %}
-                <li><button class="dropdown-item" type="button" @click="approvePlan(p.ulid)"
+                <li><button class="dropdown-item" type="button" @click="approvePlan(p.ulid, '{{ tab }}')"
                     :disabled="!canManagePlans" :class="{'disabled': !canManagePlans}">Approve</button></li>
                 <li><hr class="dropdown-divider"></li>
-                <li><button class="dropdown-item text-danger" type="button" @click="deletePlan(p.ulid)"
+                <li><button class="dropdown-item text-danger" type="button" @click="deletePlan(p.ulid, '{{ tab }}')"
+                    :disabled="!canManagePlans" :class="{'disabled': !canManagePlans}">Delete</button></li>
+              {% elif tab == "manual" %}
+                <li><button class="dropdown-item" type="button" @click="executePlan(p.ulid, '{{ tab }}')"
+                    :disabled="!canExecutePlans" :class="{'disabled': !canExecutePlans}">Execute</button></li>
+                <li><hr class="dropdown-divider"></li>
+                <li><button class="dropdown-item text-danger" type="button" @click="deletePlan(p.ulid, '{{ tab }}')"
                     :disabled="!canManagePlans" :class="{'disabled': !canManagePlans}">Delete</button></li>
               {% elif tab == "pending" %}
-                <li><button class="dropdown-item" type="button" @click="executePlan(p.ulid)"
+                <li><button class="dropdown-item" type="button" @click="executePlan(p.ulid, '{{ tab }}')"
                     :disabled="!canExecutePlans" :class="{'disabled': !canExecutePlans}">Execute</button></li>
-                <li><button class="dropdown-item" type="button" @click="postponePlan(p.ulid)"
+                <li><button class="dropdown-item" type="button" @click="postponePlan(p.ulid, '{{ tab }}')"
                     :disabled="!canManagePlans" :class="{'disabled': !canManagePlans}">Postpone</button></li>
                 <li><hr class="dropdown-divider"></li>
-                <li><button class="dropdown-item text-danger" type="button" @click="deletePlan(p.ulid)"
+                <li><button class="dropdown-item text-danger" type="button" @click="deletePlan(p.ulid, '{{ tab }}')"
                     :disabled="!canManagePlans" :class="{'disabled': !canManagePlans}">Delete</button></li>
               {% elif tab == "completed" or tab == "postponed" or tab == "expired" or tab == "failed" %}
-                <li><button class="dropdown-item" type="button" @click="revivePlan(p.ulid)"
+                <!-- a manual plan's run copy is a record, not a schedulable plan: no revive -->
+                <li x-show="p.execution !== 'manual'"><button class="dropdown-item" type="button" @click="revivePlan(p.ulid, '{{ tab }}')"
                     :disabled="!canManagePlans" :class="{'disabled': !canManagePlans}">Revive</button></li>
-                <li><hr class="dropdown-divider"></li>
-                <li><button class="dropdown-item text-danger" type="button" @click="deletePlan(p.ulid)"
+                <li x-show="p.execution !== 'manual'"><hr class="dropdown-divider"></li>
+                <li><button class="dropdown-item text-danger" type="button" @click="deletePlan(p.ulid, '{{ tab }}')"
                     :disabled="!canManagePlans" :class="{'disabled': !canManagePlans}">Delete</button></li>
               {% elif tab == "canceled" or tab == "deleted" %}
-                <li><button class="dropdown-item" type="button" @click="revivePlan(p.ulid)"
+                <li><button class="dropdown-item" type="button" @click="revivePlan(p.ulid, '{{ tab }}')"
                     :disabled="!canManagePlans" :class="{'disabled': !canManagePlans}">Revive</button></li>
               {% endif %}
+              <li><hr class="dropdown-divider"></li>
+              <li><button class="dropdown-item" type="button" @click="showPlanFile(p.ulid, '{{ tab }}')">Show file</button></li>
             </ul>
           </div>
         </h2>

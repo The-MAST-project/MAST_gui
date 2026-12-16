@@ -39,6 +39,21 @@
 			{% include "plans/_plan_tab_pane.html" with tab=tab_name active=tab_active %}
 		{% endfor %}
 	</div>
+
+	<!-- Show file: the plan's TOML, colorized -->
+	<div class="modal fade" id="plan-file-modal" tabindex="-1" aria-hidden="true">
+		<div class="modal-dialog modal-lg modal-dialog-scrollable">
+			<div class="modal-content">
+				<div class="modal-header py-2">
+					<strong class="modal-title"><i class="bi bi-filetype-toml me-2"></i><span x-text="fileModal.title"></span></strong>
+					<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+				</div>
+				<div class="modal-body">
+					<pre class="plan-toml mb-0"><code x-html="fileModal.html"></code></pre>
+				</div>
+			</div>
+		</div>
+	</div>
 </div>
 
 <script src="{% get_dynamic_static_url 'js/api.js' %}"></script>
@@ -71,6 +86,15 @@
     border-top: 3px solid #0d6efd;
 }
 #plansTabs .nav-link.active .badge { background-color: #cfe2ff !important; color: #084298 !important; }
+
+/* Show-file: colorized TOML */
+.plan-toml { background:#f8f9fa; border:1px solid #e9ecef; border-radius:6px; padding:12px; font-size:0.82rem; line-height:1.45; white-space:pre; overflow:auto; }
+.plan-toml .tv-comment { color:#6c757d; font-style:italic; }
+.plan-toml .tv-section { color:#084298; font-weight:600; }
+.plan-toml .tv-key { color:#6f42c1; }
+.plan-toml .tv-str { color:#198754; }
+.plan-toml .tv-num { color:#d63384; }
+.plan-toml .tv-bool { color:#fd7e14; }
 
 .json-toggle { cursor: pointer; user-select: none; color: #0d6efd; margin-right: 6px; }
 .json-key { color: #6f42c1; }

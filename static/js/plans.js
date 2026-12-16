@@ -4,6 +4,7 @@
         return {
             // Data arrays (PlansResponse)
             submitted: [],
+            manual: [],
             inProgress: [],
             pending: [],
             completed: [],
@@ -79,7 +80,7 @@
                 this.availableClassifications = sr.known_classifications || sr.classifications || [];
                 this.availableUnits           = sr.known_units            || [];
 
-                const TABS = ['submitted','pending','completed','postponed','expired','failed','canceled','deleted'];
+                const TABS = ['submitted','manual','pending','completed','postponed','expired','failed','canceled','deleted'];
                 TABS.forEach(t => {
                     this.filters[t]  = this._mkFilter();
                     this.selected[t] = [];
@@ -108,6 +109,7 @@
                     console.log('Plans data received:', data);
                     // Expect data shaped like PlansResponse
                     this.submitted = data.submitted || [];
+                    this.manual = data.manual || [];
                     this.inProgress = data.in_progress || data.inProgress || [];
                     this.pending = data.pending || [];
                     this.completed = data.completed || [];
@@ -128,7 +130,7 @@
                     Object.keys(this.selected).forEach(t => this.selected[t] = []);
                 } catch (err) {
                     console.error('Failed to fetch plans:', err);
-                    this.submitted = this.inProgress = this.pending = this.completed = this.failed = this.expired = this.postponed = this.canceled = this.deleted = [];
+                    this.submitted = this.manual = this.inProgress = this.pending = this.completed = this.failed = this.expired = this.postponed = this.canceled = this.deleted = [];
                 }
             },
 
@@ -235,6 +237,7 @@
             findTabForUlid(ulid) {
                 // search arrays
                 if ((this.submitted || []).some(p => p.ulid === ulid)) return 'submitted';
+                if ((this.manual || []).some(p => p.ulid === ulid)) return 'manual';
                 if ((this.pending || []).some(p => p.ulid === ulid)) return 'pending';
                 if ((this.completed || []).some(p => p.ulid === ulid)) return 'completed';
                 if ((this.postponed || []).some(p => p.ulid === ulid)) return 'postponed';
@@ -270,8 +273,8 @@
              *   no instrument   Acquisition (with guiding) only, or Acquisition only when target.with_guiding is false
              *   highspec        highspec: <disperser> <n>×<duration>s per series (e.g. "Ca 1×10s, Mg 2×20s")
              *   deepspec        deepspec: <n>×<duration>s
-             * Calibration series are prefixed "calibration:" and show the lamp (ThAr/qTh) + filter.
-             * A highspec series whose grating is not yet chosen shows "?" for the disperser.
+             * A calibration series also shows its lamp (ThAr/qTh) + filter. A highspec series
+             * whose grating is not yet chosen shows "?" for the disperser.
              */
             instrumentSummary(p, markup = false) {
                 // `markup`: the values in <b>, HTML-escaped, for x-html; otherwise plain text (a tooltip)
@@ -294,21 +297,19 @@
                     if (isHigh) bits.push(b((s.disperser && s.disperser !== 'Empty') ? s.disperser : '?'));
                     const n = s.number_of_exposures, d = s.exposure_duration;
                     bits.push(b(n == null ? '?' : n) + '×' + b(d == null ? '?' : d) + 's');
-                    if (s.kind === 'calibration' && s.lamp_on)
+                    if (s.calibration)
                         bits.push((isHigh ? 'ThAr' : 'qTh') + (s.filter && s.filter !== 'Empty' ? ' ' + b(s.filter) : ''));
                     return bits.join(' ');
                 };
 
-                // The science/calibration kind is shown by the marker icon, not spelled out here.
                 return name + ': ' + series.map(desc).join(', ');
             },
 
-            // The run's kind for the summary marker: 'science' | 'calibration' | null (no spectrograph).
-            specKind(p) {
+            // Whether any of the plan's exposure series is a calibration (drives the beaker marker).
+            hasCalibration(p) {
                 const spec = (p && p.spec) || {};
                 const series = (spec.settings && spec.settings.series) || [];
-                if (!spec.instrument || !series.length) return null;
-                return series[0].kind || 'science';
+                return !!spec.instrument && series.some(s => s.calibration);
             },
 
             // "Requested units: mast01, ns:3,5", or '' when the plan has none
@@ -360,28 +361,67 @@
             },
 
             // Helpers to perform actions, then refresh
-            async executePlan(ulid) {
+            // `&state=<tab>` scopes the action to the row's folder: a manual plan's run copies
+            // share its ULID across folders, so control must be told which one to act on.
+            _state(state) { return state ? '&state=' + encodeURIComponent(state) : ''; },
+
+            async executePlan(ulid, state) {
                 if (!confirm('Execute plan ' + ulid + '?')) return;
-                try { await this._planPost('execute', [ulid]); } catch (e) { console.warn(e); }
+                try { await this._planPost('execute' + this._by() + this._state(state), [ulid]); } catch (e) { console.warn(e); }
                 await this.fetchPlans();
             },
 
-            async approvePlan(ulid) {
+            async approvePlan(ulid, state) {
                 if (!confirm('Approve plan ' + ulid + '?')) return;
-                try { await this._planPost('approve' + this._by(), [ulid]); } catch (e) { console.warn(e); }
+                try { await this._planPost('approve' + this._by() + this._state(state), [ulid]); } catch (e) { console.warn(e); }
                 await this.fetchPlans();
             },
 
-            async revivePlan(ulid) {
+            async revivePlan(ulid, state) {
                 if (!confirm('Revive plan ' + ulid + '?')) return;
-                try { await this._planPost('revive' + this._by(), [ulid]); } catch (e) { console.warn(e); }
+                try { await this._planPost('revive' + this._by() + this._state(state), [ulid]); } catch (e) { console.warn(e); }
                 await this.fetchPlans();
             },
 
-            async postponePlan(ulid) {
+            async postponePlan(ulid, state) {
                 if (!confirm('Postpone plan ' + ulid + '?')) return;
-                try { await this._planPost('postpone' + this._by(), [ulid]); } catch (e) { console.warn(e); }
+                try { await this._planPost('postpone' + this._by() + this._state(state), [ulid]); } catch (e) { console.warn(e); }
                 await this.fetchPlans();
+            },
+
+            // Show file: fetch the plan's raw TOML and open the colorized modal.
+            async showPlanFile(ulid, state) {
+                try {
+                    const r = await ControlApi('/plans/toml/' + encodeURIComponent(ulid) + '?state=' + encodeURIComponent(state || ''));
+                    if (!r) { this.fileModal = { title: ulid, html: '<span class="text-danger">Could not load the file.</span>' }; }
+                    else { this.fileModal = { title: r.filename || ulid, html: this._colorizeToml(r.toml || '') }; }
+                } catch (e) {
+                    this.fileModal = { title: ulid, html: '<span class="text-danger">' + String(e) + '</span>' };
+                }
+                bootstrap.Modal.getOrCreateInstance(document.getElementById('plan-file-modal')).show();
+            },
+
+            // A tiny line-based TOML highlighter (no new dependency): comments, [sections],
+            // [[arrays]] and key = value with typed values.
+            fileModal: { title: '', html: '' },
+            _colorizeToml(text) {
+                const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+                const val = v => {
+                    v = v.trim();  // already HTML-escaped by the split below
+                    let cls = 'tv-other';
+                    if (/^(true|false)$/.test(v)) cls = 'tv-bool';
+                    else if (/^-?\d+(\.\d+)?$/.test(v)) cls = 'tv-num';
+                    else if (/^["'].*["']$/.test(v)) cls = 'tv-str';
+                    return '<span class="' + cls + '">' + v + '</span>';
+                };
+                return esc(text).split('\n').map(raw => {
+                    const line = raw;  // already escaped
+                    if (/^\s*#/.test(line)) return '<span class="tv-comment">' + line + '</span>';
+                    if (/^\s*\[\[?.*\]\]?\s*$/.test(line)) return '<span class="tv-section">' + line + '</span>';
+                    const m = line.match(/^(\s*)([A-Za-z0-9_.-]+)(\s*=\s*)(.*)$/);
+                    if (m) return m[1] + '<span class="tv-key">' + m[2] + '</span>' + m[3] + val(m[4]);
+                    return line;
+                }).join('\n');
             },
 
             // Control runs one workload at a time and stops it with one verb, PUT /abort, which
@@ -393,9 +433,9 @@
                 await this.fetchPlans();
             },
 
-            async deletePlan(ulid) {
+            async deletePlan(ulid, state) {
                 if (!confirm('Delete plan ' + ulid + '? This cannot be undone.')) return;
-                try { await this._planDelete('delete' + this._by(), [ulid]); } catch (e) { console.warn(e); }
+                try { await this._planDelete('delete' + this._by() + this._state(state), [ulid]); } catch (e) { console.warn(e); }
                 await this.fetchPlans();
             },
 
@@ -590,7 +630,7 @@
                 const ulids = this._targetUlids(tab);
                 if (!ulids.length) return;
                 if (!confirm(`Approve ${ulids.length} plan(s)?`)) return;
-                try { await this._planPost('approve' + this._by(), ulids); } catch (e) { console.warn(e); }
+                try { await this._planPost('approve' + this._by() + this._state(tab), ulids); } catch (e) { console.warn(e); }
                 await this.fetchPlans();
             },
 
@@ -598,7 +638,7 @@
                 const ulids = this._targetUlids(tab);
                 if (!ulids.length) return;
                 if (!confirm(`Postpone ${ulids.length} plan(s)?`)) return;
-                try { await this._planPost('postpone' + this._by(), ulids); } catch (e) { console.warn(e); }
+                try { await this._planPost('postpone' + this._by() + this._state(tab), ulids); } catch (e) { console.warn(e); }
                 await this.fetchPlans();
             },
 
@@ -606,7 +646,7 @@
                 const ulids = this._targetUlids(tab);
                 if (!ulids.length) return;
                 if (!confirm(`Revive ${ulids.length} plan(s)?`)) return;
-                try { await this._planPost('revive' + this._by(), ulids); } catch (e) { console.warn(e); }
+                try { await this._planPost('revive' + this._by() + this._state(tab), ulids); } catch (e) { console.warn(e); }
                 await this.fetchPlans();
             },
 
@@ -614,7 +654,7 @@
                 const ulids = this._targetUlids(tab);
                 if (!ulids.length) return;
                 if (!confirm(`Delete ${ulids.length} plan(s)? This cannot be undone.`)) return;
-                try { await this._planDelete('delete' + this._by(), ulids); } catch (e) { console.warn(e); }
+                try { await this._planDelete('delete' + this._by() + this._state(tab), ulids); } catch (e) { console.warn(e); }
                 await this.fetchPlans();
             },
 

@@ -1,7 +1,7 @@
 <!-- Shared card list — used by plan_new.html (editable) and plans index (readonly) -->
 <div class="d-flex flex-column gap-3">
     <template x-for="card in cards" :key="card.key">
-        <div class="card" :class="cardBorderClass(card.key)">
+        <div class="card" :class="cardBorderClass(card.key)" x-show="cardVisible(card.key)">
             <div class="card-header d-flex justify-content-between align-items-center"
                  style="cursor:pointer;" @click="toggleCard(card.key)">
                 <strong x-text="card.label"></strong>
