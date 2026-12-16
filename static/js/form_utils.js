@@ -117,6 +117,7 @@ function formValidationMixin() {
         submitBlockers() {
             const reasons = [];
             for (const card of (this.cards || [])) {
+                if (this.cardVisible && !this.cardVisible(card.key)) continue;  // a gated-off section is not required
                 for (const field of card.fields.filter(f => !f._isSectionHeader)) {
                     const key = this._fieldKey(card.key, field);
                     if (this.fieldErrors[key]) {
@@ -143,6 +144,7 @@ function formValidationMixin() {
             if (!this.plan) return false;
             if (Object.values(this.fieldErrors).some(e => e)) return false;
             for (const card of (this.cards || [])) {
+                if (this.cardVisible && !this.cardVisible(card.key)) continue;  // a gated-off section is not required
                 for (const field of card.fields.filter(f => this.isFieldRequired(card.key, f))) {
                     const v = this.getFieldValue(card.key, field.name, field._groupKey);
                     if (v === null || v === undefined || v === '') return false;

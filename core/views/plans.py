@@ -196,6 +196,7 @@ def plans_index(request):
 
     tab_defs = [
         ("submitted", "Submitted", False),
+        ("manual", "Manual", False),
         ("pending", "Pending", True),
         ("completed", "Completed", False),
         ("postponed", "Postponed", False),

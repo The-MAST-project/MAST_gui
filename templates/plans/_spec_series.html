@@ -1,39 +1,14 @@
 <!-- Exposure-series editor for the spec card. Rendered inside _plan_cards.html's `card in cards`
      scope. Editable in plan_new (planNewPage); read-only on the plans index (planViewCards).
-     The series live at plan.spec.settings.series; a plan is kind-homogeneous. -->
+     The series live at plan.spec.settings.series; each is independent -- the `calibration`
+     toggle lights the lamp through a filter, otherwise the camera(s) just expose. -->
 <template x-if="card.key === 'spec' && specInstrument()">
     <div class="mt-3">
         <div class="row mb-1">
             <div class="col-12">
                 <small class="text-muted fw-semibold text-uppercase">Exposure Series</small>
                 <span class="info-icon ms-1 small"
-                      x-tooltip="'highspec: one series per disperser, in execution order. deepspec: a single series.'">ⓘ</span>
-            </div>
-        </div>
-
-        <!-- Kind: science or calibration, once per plan -->
-        <div class="row align-items-center mb-2">
-            <div class="col-4 pt-1 ps-4">
-                <label class="form-label mb-0 text-nowrap">Kind</label>
-            </div>
-            <div class="col-8">
-                <template x-if="seriesEditable">
-                    <div class="d-flex gap-3">
-                        <div class="form-check mb-0">
-                            <input type="radio" class="form-check-input" :name="card.key + '-series-kind'"
-                                   :checked="seriesKind() === 'science'" @change="selectSeriesKind('science')">
-                            <label class="form-check-label">Science</label>
-                        </div>
-                        <div class="form-check mb-0">
-                            <input type="radio" class="form-check-input" :name="card.key + '-series-kind'"
-                                   :checked="seriesKind() === 'calibration'" @change="selectSeriesKind('calibration')">
-                            <label class="form-check-label">Calibration</label>
-                        </div>
-                    </div>
-                </template>
-                <template x-if="!seriesEditable">
-                    <span x-text="seriesKind()"></span>
-                </template>
+                      x-tooltip="'highspec: one series per disperser, in execution order. deepspec: a single series. Tick calibration for a lamp + filter.'">ⓘ</span>
             </div>
         </div>
 
@@ -90,31 +65,29 @@
                             <span class="small text-muted">s</span>
                         </div>
 
-                        <!-- calibration extras -->
-                        <template x-if="(s.kind || seriesKind()) === 'calibration'">
-                            <div class="d-flex align-items-center gap-2">
-                                <div class="form-check mb-0">
-                                    <input type="checkbox" class="form-check-input" :disabled="!seriesEditable"
-                                           :checked="!!s.lamp_on" @change="setSeriesField(i, 'lamp_on', $event.target.checked)">
-                                    <label class="form-check-label small" x-text="isHighspec() ? 'ThAr lamp' : 'qTh lamp'"></label>
-                                </div>
-                                <template x-if="s.lamp_on">
-                                    <div class="d-flex align-items-center gap-1">
-                                        <span class="small text-muted">filter</span>
-                                        <template x-if="seriesEditable">
-                                            <select class="form-select form-select-sm" style="width:auto;"
-                                                    @change="setSeriesField(i, 'filter', $event.target.value)">
-                                                <option value="Empty" :selected="(s.filter || 'Empty') === 'Empty'">— choose —</option>
-                                                <template x-for="f in seriesFilters()" :key="f">
-                                                    <option :value="f" :selected="s.filter === f" x-text="f"></option>
-                                                </template>
-                                            </select>
-                                        </template>
-                                        <template x-if="!seriesEditable"><span x-text="s.filter || '—'"></span></template>
-                                    </div>
-                                </template>
+                        <!-- calibration toggle: lamp on + filter -->
+                        <div class="d-flex align-items-center gap-2">
+                            <div class="form-check mb-0">
+                                <input type="checkbox" class="form-check-input" :disabled="!seriesEditable"
+                                       :checked="!!s.calibration" @change="setSeriesField(i, 'calibration', $event.target.checked)">
+                                <label class="form-check-label small" x-text="isHighspec() ? 'ThAr calibration' : 'qTh calibration'"></label>
                             </div>
-                        </template>
+                            <template x-if="s.calibration">
+                                <div class="d-flex align-items-center gap-1">
+                                    <span class="small text-muted">filter</span>
+                                    <template x-if="seriesEditable">
+                                        <select class="form-select form-select-sm" style="width:auto;"
+                                                @change="setSeriesField(i, 'filter', $event.target.value)">
+                                            <option value="Empty" :selected="(s.filter || 'Empty') === 'Empty'">— choose —</option>
+                                            <template x-for="f in seriesFilters()" :key="f">
+                                                <option :value="f" :selected="s.filter === f" x-text="f"></option>
+                                            </template>
+                                        </select>
+                                    </template>
+                                    <template x-if="!seriesEditable"><span x-text="s.filter || '—'"></span></template>
+                                </div>
+                            </template>
+                        </div>
                     </div>
                 </div>
             </div>
