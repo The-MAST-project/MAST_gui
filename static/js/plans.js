@@ -254,8 +254,15 @@
                 const meta = (window.__PLANS_INIT || {}).fieldMeta || {};
                 const ctx = { ...planCardsMixin(), plan: p, openCards: {} };
                 const cards = ctx._buildCards.call(ctx, meta);
+                // A plan includes only the sections it actually has: a target-less plan is not
+                // judged on the target/constraints/details cards, and a plan with no instrument
+                // is not judged on the spec card.
+                const hasTarget = p.target != null;
+                const hasSpec = !!(p.spec && p.spec.instrument);
+                const skip = key => (['target', 'constraints', '_details'].includes(key) && !hasTarget) || (key === 'spec' && !hasSpec);
                 const errors = [];
                 for (const card of cards) {
+                    if (skip(card.key)) continue;
                     for (const field of card.fields) {
                         if (!ctx.isFieldRequired.call(ctx, card.key, field)) continue;
                         const v = ctx.getFieldValue.call(ctx, card.key, field.name, field._groupKey);

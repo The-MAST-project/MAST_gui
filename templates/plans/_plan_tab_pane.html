@@ -302,9 +302,12 @@
               <span x-show="unitsLine(p)" x-tooltip="unitsLine(p)">ⓘ</span>
             </span>
             <span style="flex: 0 0 16rem; margin-right: 1rem; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;"
-                  x-html="p.target && p.target.name
-                    ? p.target.name
-                    : '<b>RA:</b> ' + (p.target ? Number(p.target.ra_hours).toFixed(4) : '?') + ', <b>Dec:</b> ' + (p.target ? Number(p.target.dec_degrees).toFixed(4) : '?')"></span>
+                  :class="!p.target ? 'text-muted fst-italic' : ''"
+                  x-html="!p.target
+                    ? 'No target'
+                    : (p.target.name
+                        ? p.target.name
+                        : '<b>RA:</b> ' + Number(p.target.ra_hours).toFixed(4) + ', <b>Dec:</b> ' + Number(p.target.dec_degrees).toFixed(4))"></span>
             <!-- Instrument: a beaker marker when the plan has a calibration series, then the summary -->
             <span style="flex-grow: 1; min-width: 0; display: flex; align-items: center; gap: 0.45rem;">
               <template x-if="hasCalibration(p)">

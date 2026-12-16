@@ -39,6 +39,15 @@
 
             // Readonly overrides
             isEditable(field)               { return false; },
+            // Show only the sections the plan has: hide the target & constraints cards for a
+            // target-less plan, and the spec card when there is no instrument. Details (name,
+            // execution, owner) always shows.
+            cardVisible(key) {
+                const p = this.plan || {};
+                if (key === 'target' || key === 'constraints') return p.target != null;
+                if (key === 'spec') return !!(p.spec && p.spec.instrument);
+                return true;
+            },
             cardBorderClass(key)            { return ''; },
             fieldBorderClass(cardKey, field){ return ''; },
             fieldError(cardKey, field)      { return null; },
