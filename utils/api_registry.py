@@ -30,7 +30,11 @@ CONFIG_ENDPOINTS = [
     GuiEndpoint("control", "/config/world", "GET", "canView", "Get sites configuration"),
     GuiEndpoint("control", "/config/get_unit/{current_site}/{unit_name}", "GET", "canView", "Get unit config"),
     GuiEndpoint(
-        "control", "/config/set_unit/{current_site}/{unit_name}", "PUT", "canChangeConfiguration", "Set unit config"
+        "control",
+        "/config/patch_unit/{current_site}/{unit_name}",
+        "PUT",
+        "canChangeConfiguration",
+        "Change fields of a unit config",
     ),
 ]
 

@@ -288,6 +288,18 @@ function configForm(component, unit, configValuesStr, configSchemaStr) {
         },
         async save() {
             const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]').value;
+            // Only the fields the user changed: the rest of the unit's configuration may have
+            // changed since this form was loaded, and must not be written back.
+            const changed = {};
+            for (const key in this.values) {
+                if (this.hasChanged(key)) {
+                    changed[key] = this.values[key];
+                }
+            }
+            if (Object.keys(changed).length === 0) {
+                this.editing = false;
+                return;
+            }
             try {
                 const response = await fetch(`/units/${this.unit}/config/${this.component}/save/`, {
                     method: 'POST',
@@ -295,7 +307,7 @@ function configForm(component, unit, configValuesStr, configSchemaStr) {
                         'Content-Type': 'application/json',
                         'X-CSRFToken': csrfToken
                     },
-                    body: JSON.stringify(this.values)
+                    body: JSON.stringify(changed)
                 });
                 if (response.ok) {
                     this.originalValues = { ...this.values };
