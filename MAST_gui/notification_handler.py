@@ -1,14 +1,31 @@
-import time
-
 from pydantic import BaseModel
 
 from common.mast_logging import get_logger
-from common.models.statuses import BaseStatus
+from common.models.statuses import BaseStatus, BasicUnitStatus
 from common.notifications import NotificationCardType, NotificationInitiator, UiUpdateNotifications
 
 from .context_processors import MastCache
 
 logger = get_logger(__name__)
+
+# What control makes up for a machine it cannot communicate with: a bare `BaseStatus` (the spec, the
+# controller) or a `BasicUnitStatus` (a unit). Every status class is an *instance* of `BaseStatus`, so
+# telling these from a full status takes the exact type.
+PLACEHOLDER_STATUSES = (BaseStatus, BasicUnitStatus)
+
+
+def _path_below_initiator(initiator, path: list[str]) -> list[str] | None:
+    """The part of a notification's cache path that is inside the sender's own status.
+
+    `Notifier.ui_notification` spells it `[site, "unit", hostname, ...]` for a unit and
+    `[site, hostname, ...]` for the spec and the controller; the cache entry for that machine has
+    already been found from the initiator, so only what follows is a path into it. None when the path
+    does not start with the initiator's own.
+    """
+    prefix = [initiator.site, *(["unit"] if initiator.type == "unit" else []), initiator.hostname]
+    if path[: len(prefix)] != prefix:
+        return None
+    return path[len(prefix) :]
 
 
 def update_cache_from_update_request(update_notifications: UiUpdateNotifications):
@@ -66,10 +83,13 @@ def update_cache_from_update_request(update_notifications: UiUpdateNotifications
             target.detected = True
         logger.info(f"Cache updated: {type_key} {host_key or ''} detected = True (it sent a notification)")
 
-    if isinstance(target, BaseStatus):
-        logger.warning(f"Target for {type_key} {host_key} is BaseStatus, cannot update attributes")
+    if type(target) in PLACEHOLDER_STATUSES:
+        # What control makes up for a machine it cannot reach: it has no components to update.
+        # The next refresh replaces it with the real status.
+        logger.debug(f"Target for {type_key} {host_key} is a placeholder ({type(target).__name__}), nothing to update")
         return False
 
+    updated = False
     for update_message in update_notifications.notifications:
         logger.debug(f"Update message: {update_message}")
 
@@ -77,38 +97,49 @@ def update_cache_from_update_request(update_notifications: UiUpdateNotifications
             logger.warning("No cache info in update message")
             continue
 
-        if update_message.cache.path is not None:
-            try:
-                dict_path = update_message.cache.path
-                value = update_message.cache.value
+        if update_message.cache.path is None:
+            continue
 
-                # Walk dict_path to leaf (all attributes in Pydantic models)
-                for key in dict_path[:-1]:
-                    if not hasattr(target, key):
-                        logger.warning(f"Attribute {key} not found on {type(target).__name__}")
-                        return False
-                    target = getattr(target, key)
-                    if target is None:
-                        logger.warning(f"Path element {key} is None")
-                        return False
+        try:
+            dict_path = _path_below_initiator(update_notifications.initiator, update_message.cache.path)
+            if not dict_path:
+                logger.warning(
+                    f"Cache path {update_message.cache.path} does not start with the initiator's own "
+                    f"({update_notifications.initiator.site}/{host_key}), ignored"
+                )
+                continue
+            value = update_message.cache.value
 
+            # Walk dict_path to the leaf (all attributes in Pydantic models), from the status of the
+            # machine that sent it, afresh for each notification.
+            node = target
+            for key in dict_path[:-1]:
+                if not hasattr(node, key):
+                    logger.warning(f"Attribute {key} not found on {type(node).__name__}")
+                    break
+                node = getattr(node, key)
+                if node is None:
+                    logger.warning(f"Path element {key} is None")
+                    break
+            else:
                 # Set final value (always attribute in Pydantic models)
                 final_key = dict_path[-1]
-                if not hasattr(target, final_key):
-                    logger.warning(f"Final attribute {final_key} not found on {type(target).__name__}")
-                    return False
+                if not hasattr(node, final_key):
+                    logger.warning(f"Final attribute {final_key} not found on {type(node).__name__}")
+                    continue
 
+                # `last_refresh` is not bumped: one field is not a refreshed cache, and bumping it
+                # would postpone the refresh that brings in the rest.
                 with MastCache.lock:
-                    setattr(target, final_key, value)
-                    # Update cache timestamp
-                    MastCache().last_refresh = time.time()
+                    setattr(node, final_key, value)
 
                 logger.info(f"Cache updated: {'.'.join(map(str, dict_path))} = {value}")
-                return True
+                updated = True
 
-            except Exception as e:
-                logger.error(f"Cache update error: {e}", exc_info=True)
-                return False
+        except Exception as e:
+            logger.error(f"Cache update error: {e}", exc_info=True)
+
+    return updated
 
 
 class CardSSEMessage(BaseModel):
