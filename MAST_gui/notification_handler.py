@@ -114,6 +114,13 @@ def update_cache_from_update_request(update_notifications: UiUpdateNotifications
             # machine that sent it, afresh for each notification.
             node = target
             for key in dict_path[:-1]:
+                # `deepspec.cameras` and `wheels` are dicts, their members found by key
+                if isinstance(node, dict):
+                    if key not in node:
+                        logger.warning(f"Key {key} not found in {sorted(node)}")
+                        break
+                    node = node[key]
+                    continue
                 if not hasattr(node, key):
                     logger.warning(f"Attribute {key} not found on {type(node).__name__}")
                     break
