@@ -79,7 +79,7 @@ def update_cache_from_update_request(update_notifications: UiUpdateNotifications
     # "Not Detected" for up to a refresh period (MastCache.TTL). `last_refresh` is deliberately
     # left alone: bumping it would postpone that refresh.
     if target.detected is not True:
-        with MastCache.lock:
+        with MastCache().lock:
             target.detected = True
         logger.info(f"Cache updated: {type_key} {host_key or ''} detected = True (it sent a notification)")
 
@@ -130,7 +130,7 @@ def update_cache_from_update_request(update_notifications: UiUpdateNotifications
 
                 # `last_refresh` is not bumped: one field is not a refreshed cache, and bumping it
                 # would postpone the refresh that brings in the rest.
-                with MastCache.lock:
+                with MastCache().lock:
                     setattr(node, final_key, value)
 
                 logger.info(f"Cache updated: {'.'.join(map(str, dict_path))} = {value}")
