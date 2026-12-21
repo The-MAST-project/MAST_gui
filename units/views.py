@@ -660,50 +660,40 @@ def toggle_outlet(request, unit_name, outlet_id):
     return JsonResponse({"error": "Failed to get outlet info"}, status=500)
 
 
+# The components whose configuration the form may change, and where each lives in a UnitConfig.
+EDITABLE_COMPONENTS = {"focuser"}
+
+
 @login_required
 @require_http_methods(["POST"])
 def save_component_config(request, unit_name, component):
     """
-    Save component configuration via ControllerApi
+    Save the fields of a component's configuration that the user changed, via ControllerApi.
+
+    The body is the changed fields only (`{"known_as_good_position": 90}`), and what goes to
+    control is a patch of exactly those fields. The whole unit is not fetched and posted back:
+    that wrote every field of it that had changed since the form was loaded back to its old
+    value (MAST_common#143). Control validates the patch against the unit's configuration and
+    refuses a field the unit does not have.
     """
     # Check if user has configuration permission
     if not request.user.has_perm("auth.canChangeConfiguration"):
         return JsonResponse({"error": "Not authorized"}, status=403)
 
+    if component not in EDITABLE_COMPONENTS:
+        return JsonResponse({"error": f"Unknown component: {component}"}, status=400)
+
     # Get current site from session
     current_site = request.session.get("selected_site", "wis")
 
     try:
-        # Parse request body
-        config_data = json.loads(request.body)
+        changed_fields = json.loads(request.body)
+        if not isinstance(changed_fields, dict):
+            return JsonResponse({"error": "Expected an object of changed fields"}, status=400)
 
-        # Get current unit config
         controller_api = ControllerApi(site_name=current_site)
-        get_response = asyncio.run(controller_api.get(f"config/get_unit/{current_site}/{unit_name}"))
-
-        if not get_response.succeeded:
-            return JsonResponse({"error": "Failed to get current config"}, status=500)
-
-        # Update the specific component config
-        unit_config = get_response.value
-
-        if (
-            component == "focuser"
-            and unit_config is not None
-            and hasattr(unit_config, "focuser")
-            and unit_config.focuser is not None
-        ):
-            # Validate with Pydantic
-            from common.config.focuser import FocuserConfig
-
-            updated_focuser = FocuserConfig(**config_data)
-            unit_config.focuser = updated_focuser
-        else:
-            return JsonResponse({"error": f"Unknown component: {component}"}, status=400)
-
-        # Save via ControllerApi
         save_response = asyncio.run(
-            controller_api.put(f"config/set_unit/{current_site}/{unit_name}", json=unit_config.model_dump())
+            controller_api.put(f"config/patch_unit/{current_site}/{unit_name}", json={component: changed_fields})
         )
 
         if save_response.succeeded:
