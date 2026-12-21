@@ -55,6 +55,17 @@ def update_cache_from_update_request(update_notifications: UiUpdateNotifications
         target = type_value[host_key]
     else:
         target = type_value
+
+    # A notification can only come from a machine that is running, so whatever the cache last
+    # heard of it, it is detected now. The cache learns the rest (operational, components) at its
+    # next refresh; until then a unit that was down when the status was fetched would be shown as
+    # "Not Detected" for up to a refresh period (MastCache.TTL). `last_refresh` is deliberately
+    # left alone: bumping it would postpone that refresh.
+    if target.detected is not True:
+        with MastCache.lock:
+            target.detected = True
+        logger.info(f"Cache updated: {type_key} {host_key or ''} detected = True (it sent a notification)")
+
     if isinstance(target, BaseStatus):
         logger.warning(f"Target for {type_key} {host_key} is BaseStatus, cannot update attributes")
         return False
