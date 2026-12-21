@@ -168,11 +168,14 @@ def handle_notification(request):
         initiator = ui_notifications.initiator
         logger.info(f"Received notification: {ui_notifications.type} from {initiator.site}:{initiator.hostname}")
 
+        # The cache is updated whether or not a browser is attached: a page opened later is
+        # rendered from it.
+        update_cache_from_update_request(ui_notifications)
+
         if sse_manager.client_count == 0:
             logger.info("No SSE clients connected, skipping broadcast")
             return JsonResponse({"broadcasted": False, "reason": "no_clients"})
 
-        update_cache_from_update_request(ui_notifications)
         sse_message = update_sse_message_from_update_request(ui_notifications)
         data = sse_message.model_dump() if sse_message else None
         if data is not None:
